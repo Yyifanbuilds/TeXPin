@@ -1,10 +1,15 @@
-# TeXPin
+[![TeXPin 在 VS Code 里框选 PDF 公式、写下批注，再把对应源码附到 Codex 对话。点击下载 15 秒高清演示。](docs/figures/texpin-demo.webp)](https://github.com/Yyifanbuilds/TeXPin/releases/download/v0.8.12/TeXPin-demo.mp4)
 
-在 VS Code 里像审稿一样读 LaTeX 论文。在 PDF 上选中一句话或框住一条公式，写下修改意见。TeXPin 会把批注和对应的源码位置关联起来。读完全文后，你可以自己逐条修改，也可以把多页批注一次交给 AI，再对照编译结果复核。
+<p align="center">
+  <strong><a href="https://github.com/Yyifanbuilds/TeXPin/releases/download/v0.8.12/TeXPin-0.8.12-Windows-x64.zip">下载 Windows x64 安装包</a></strong> &nbsp;·
+  <a href="https://github.com/Yyifanbuilds/TeXPin/releases/download/v0.8.12/TeXPin-demo.mp4">高清演示（15 秒 · 1080p）</a> &nbsp;·
+  <a href="docs/main.pdf">图文教程</a> &nbsp;·
+  <a href="docs/">示例工程</a> &nbsp;·
+  <a href="docs/USAGE.md">使用手册</a> &nbsp;·
+  <a href="https://github.com/Yyifanbuilds/TeXPin/releases">所有版本</a>
+</p>
 
-**[下载 Windows x64 安装包](https://github.com/Yyifanbuilds/TeXPin/releases/download/v0.8.12/TeXPin-0.8.12-Windows-x64.zip)** · [阅读 10 页图文教程](docs/main.pdf) · [教程示例工程](docs/) · [使用手册](docs/USAGE.md) · [所有版本](https://github.com/Yyifanbuilds/TeXPin/releases)
-
-![TeXPin 在 PDF 中标出三处原文，左栏按编号列出每条批注和源码行号](docs/figures/batch.png)
+**TeXPin** 让你在 VS Code 里像审稿一样读 LaTeX 论文。在 PDF 上选中一句话或框住一条公式，写下修改意见，就能从批注跳回对应源码。你可以自己逐条修改，也可以把多页批注连同源码选区一次交给 AI，再对照编译结果复核。
 
 ## 第一次使用
 
