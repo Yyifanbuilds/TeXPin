@@ -1,0 +1,30 @@
+# Local build artifacts
+/vendor/
+/node_modules/
+__pycache__/
+*.py[cod]
+*.vsix
+*.zip
+*.log
+*.aux
+*.synctex*
+*.out
+*.spl
+*.fls
+*.fdb_latexmk
+*.toc
+*.bbl
+*.blg
+
+# Local review history and editor settings
+/TeXPin/
+/docs/TeXPin/
+.vscode/
+.env
+.env.*
+Thumbs.db
+.DS_Store
+*.draft.json
+*.run.json
+*.sqlite3*
+.latex-codex/

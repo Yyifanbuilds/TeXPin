@@ -1,0 +1,2823 @@
+/* TeXPin Unified Design System — 5 Light & 5 Dark Curated Themes */
+
+:root {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, ui-monospace, monospace;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 14px;
+  --toolbar-h: 52px;
+
+  /* Default: 素白 · Paper (Light) */
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #f3f4f6;
+  --bar: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f4f5f7;
+  --hover: #f1f3f5;
+  --border: #e5e7eb;
+  --border-subtle: #eceef2;
+
+  --text: #18181b;
+  --text-secondary: #4b5563;
+  --muted: #71717a;
+  --icon: #52525b;
+  --icon-hover: #18181b;
+  --icon-active: #2563eb;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+  --accent-ink: #1d4ed8;
+
+  --primary-bg: #18181b;
+  --primary-hover: #27272a;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.2);
+
+  --quick-accent: #2563eb;
+  --quick-foreground: #ffffff;
+
+  --status-ready: #16a34a;
+  --status-busy: #2563eb;
+  --status-error: #dc2626;
+  --rev-color: #d92d20;
+  --rev-ink: #b42318;
+  --rev-bg: rgba(217, 45, 32, 0.08);
+  --rev-del-bg: rgba(217, 45, 32, 0.065);
+  --rev-border: rgba(217, 45, 32, 0.36);
+  --rev-line: rgba(217, 45, 32, 0.84);
+
+  --dial-bg: rgba(255, 255, 255, 0.96);
+  --dial-bg-solid: #ffffff;
+  --dial-border: #e4e4e7;
+  --dial-shadow: 0 16px 40px rgba(15, 23, 42, 0.11), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --dial-track: #e4e4e7;
+  --dial-track-active: #93c5fd;
+  --dial-node-bg: #ffffff;
+  --dial-node-border: #cbd5e1;
+  --dial-node-fg: #52525b;
+  --dial-node-active-bg: #2563eb;
+  --dial-node-active-fg: #ffffff;
+  --dial-tick: #d4d4d8;
+  --dial-tick-major: #71717a;
+  --dial-item-bg: rgba(244, 245, 247, 0.72);
+  --dial-item-border: #e4e4e7;
+
+  --handle-bg: rgba(255, 255, 255, 0.94);
+  --handle-border: #dcdfe4;
+  --handle-fg: #27272a;
+  --handle-muted: #71717a;
+  --handle-grip: #a1a1aa;
+
+  --pin-bg: #fef3c7;
+  --pin-border: #d97706;
+  --pin-fg: #92400e;
+  --note-hl: rgba(253, 224, 71, 0.42);
+  --box-hl: rgba(37, 99, 235, 0.14);
+  --box-border: rgba(37, 99, 235, 0.46);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.14), 0 3px 10px rgba(15, 23, 42, 0.06);
+  --page-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 6px 24px rgba(15, 23, 42, 0.07);
+  --pdf-paper: #ffffff;
+  font: 13.5px/1.45 var(--font-sans);
+}
+
+/* Light 2: 暖宣 · Ivory */
+body[data-theme="warm-ivory"] {
+  --bg: #fffdf9;
+  --panel: #f2eee6;
+  --bar: #fcfaf5;
+  --surface: #fffdf9;
+  --surface-2: #f4efe6;
+  --hover: #ede7dc;
+  --border: #e5ddd0;
+  --border-subtle: #ede6da;
+  --text: #26211c;
+  --text-secondary: #574e46;
+  --muted: #84786b;
+  --icon: #6b5f52;
+  --icon-hover: #26211c;
+  --icon-active: #b45309;
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --accent-soft: #fbf0df;
+  --accent-border: #ead0a8;
+  --accent-ink: #92400e;
+  --primary-bg: #3b2f27;
+  --primary-hover: #2a211b;
+  --primary-fg: #fffdf9;
+  --primary-sep: rgba(255, 253, 249, 0.22);
+  --quick-accent: #b45309;
+  --status-ready: #2f7d4d;
+  --status-busy: #b45309;
+  --dial-bg: rgba(255, 253, 249, 0.96);
+  --dial-bg-solid: #fffdf9;
+  --dial-border: #e5ddd0;
+  --dial-shadow: 0 16px 40px rgba(59, 47, 39, 0.11), 0 2px 8px rgba(59, 47, 39, 0.05);
+  --dial-track: #e2d9cb;
+  --dial-track-active: #dba46a;
+  --dial-node-bg: #fffdf9;
+  --dial-node-border: #cbbca7;
+  --dial-node-fg: #6b5f52;
+  --dial-node-active-bg: #b45309;
+  --dial-tick: #d8cebf;
+  --dial-tick-major: #84786b;
+  --dial-item-bg: rgba(244, 239, 230, 0.78);
+  --dial-item-border: #e5ddd0;
+  --handle-bg: rgba(255, 253, 249, 0.95);
+  --handle-border: #dfd6c7;
+  --handle-fg: #3b2f27;
+  --handle-muted: #84786b;
+  --handle-grip: #b8aa99;
+  --page-shadow: 0 0 0 1px rgba(59, 47, 39, 0.07), 0 6px 24px rgba(59, 47, 39, 0.08);
+}
+
+/* Light 3: 清岚 · Mist */
+body[data-theme="mist-slate"] {
+  --bg: #ffffff;
+  --panel: #ecf1f6;
+  --bar: #f9fbfd;
+  --surface: #ffffff;
+  --surface-2: #eff4f9;
+  --hover: #e7eef6;
+  --border: #dce4ee;
+  --border-subtle: #e6ecf4;
+  --text: #0f172a;
+  --text-secondary: #475569;
+  --muted: #64748b;
+  --icon: #475569;
+  --icon-hover: #0f172a;
+  --icon-active: #0284c7;
+  --accent: #0284c7;
+  --accent-hover: #0369a1;
+  --accent-soft: #ecf7fd;
+  --accent-border: #bae6fd;
+  --accent-ink: #0369a1;
+  --primary-bg: #0f4c81;
+  --primary-hover: #0c3d68;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.24);
+  --quick-accent: #0284c7;
+  --status-ready: #0d9488;
+  --status-busy: #0284c7;
+  --dial-bg: rgba(255, 255, 255, 0.96);
+  --dial-bg-solid: #ffffff;
+  --dial-border: #d8e2ee;
+  --dial-shadow: 0 16px 40px rgba(15, 36, 66, 0.11), 0 2px 8px rgba(15, 36, 66, 0.05);
+  --dial-track: #d8e2ee;
+  --dial-track-active: #7dd3fc;
+  --dial-node-bg: #ffffff;
+  --dial-node-border: #b8c9dc;
+  --dial-node-fg: #475569;
+  --dial-node-active-bg: #0284c7;
+  --dial-tick: #cbd5e1;
+  --dial-tick-major: #64748b;
+  --dial-item-bg: rgba(239, 244, 249, 0.78);
+  --dial-item-border: #dce4ee;
+  --handle-bg: rgba(255, 255, 255, 0.95);
+  --handle-border: #d4dfe9;
+  --handle-fg: #0f172a;
+  --handle-muted: #64748b;
+  --handle-grip: #94a3b8;
+  --page-shadow: 0 0 0 1px rgba(15, 36, 66, 0.07), 0 6px 24px rgba(15, 36, 66, 0.08);
+}
+
+/* Light 4: 竹青 · Sage */
+body[data-theme="sage-linen"] {
+  --bg: #fdfefd;
+  --panel: #edf2ee;
+  --bar: #f8fbf9;
+  --surface: #fdfefd;
+  --surface-2: #eef4f0;
+  --hover: #e4ede7;
+  --border: #d9e3dc;
+  --border-subtle: #e5ede8;
+  --text: #162620;
+  --text-secondary: #41594f;
+  --muted: #677f75;
+  --icon: #486358;
+  --icon-hover: #162620;
+  --icon-active: #0f766e;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #e9f6f4;
+  --accent-border: #b2dfd8;
+  --accent-ink: #115e59;
+  --primary-bg: #1b4d3e;
+  --primary-hover: #143b2f;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.22);
+  --quick-accent: #0f766e;
+  --status-ready: #15803d;
+  --status-busy: #0f766e;
+  --dial-bg: rgba(253, 254, 253, 0.96);
+  --dial-bg-solid: #fdfefd;
+  --dial-border: #d7e2da;
+  --dial-shadow: 0 16px 40px rgba(22, 38, 32, 0.1), 0 2px 8px rgba(22, 38, 32, 0.05);
+  --dial-track: #d5e0d8;
+  --dial-track-active: #5eead4;
+  --dial-node-bg: #fdfefd;
+  --dial-node-border: #b2c7bb;
+  --dial-node-fg: #486358;
+  --dial-node-active-bg: #0f766e;
+  --dial-tick: #c8d6cd;
+  --dial-tick-major: #677f75;
+  --dial-item-bg: rgba(238, 244, 240, 0.78);
+  --dial-item-border: #d9e3dc;
+  --handle-bg: rgba(253, 254, 253, 0.95);
+  --handle-border: #d2ded6;
+  --handle-fg: #162620;
+  --handle-muted: #677f75;
+  --handle-grip: #95ada2;
+  --page-shadow: 0 0 0 1px rgba(22, 38, 32, 0.07), 0 6px 24px rgba(22, 38, 32, 0.07);
+}
+
+/* Light 5: 柔灰 · Stone */
+body[data-theme="soft-stone"] {
+  --bg: #fafafa;
+  --panel: #e6e7eb;
+  --bar: #f2f3f5;
+  --surface: #fbfbfc;
+  --surface-2: #e9eaef;
+  --hover: #e2e4ea;
+  --border: #d5d7df;
+  --border-subtle: #e1e3e9;
+  --text: #1f2024;
+  --text-secondary: #4c4f5a;
+  --muted: #6d707d;
+  --icon: #545764;
+  --icon-hover: #1f2024;
+  --icon-active: #4f46e5;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef0fe;
+  --accent-border: #c7cbfe;
+  --accent-ink: #4338ca;
+  --primary-bg: #2c2f3a;
+  --primary-hover: #1f212a;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.22);
+  --quick-accent: #4f46e5;
+  --status-ready: #16a34a;
+  --status-busy: #4f46e5;
+  --dial-bg: rgba(251, 251, 252, 0.97);
+  --dial-bg-solid: #fbfbfc;
+  --dial-border: #d5d7df;
+  --dial-shadow: 0 16px 40px rgba(24, 26, 36, 0.12), 0 2px 8px rgba(24, 26, 36, 0.06);
+  --dial-track: #d4d6de;
+  --dial-track-active: #a5b4fc;
+  --dial-node-bg: #fbfbfc;
+  --dial-node-border: #b6b9c7;
+  --dial-node-fg: #545764;
+  --dial-node-active-bg: #4f46e5;
+  --dial-tick: #c6c9d4;
+  --dial-tick-major: #6d707d;
+  --dial-item-bg: rgba(233, 234, 239, 0.78);
+  --dial-item-border: #d5d7df;
+  --handle-bg: rgba(251, 251, 252, 0.96);
+  --handle-border: #cfd2db;
+  --handle-fg: #1f2024;
+  --handle-muted: #6d707d;
+  --handle-grip: #9699a8;
+  --page-shadow: 0 0 0 1px rgba(24, 26, 36, 0.08), 0 6px 24px rgba(24, 26, 36, 0.09);
+}
+
+/* Dark Base Shared Defaults */
+body[data-color="dark"] {
+  color-scheme: dark;
+  --status-error: #f87171;
+  --rev-color: #ff6b63;
+  --rev-ink: #ff8a82;
+  --rev-bg: rgba(255, 107, 99, 0.14);
+  --rev-del-bg: rgba(255, 107, 99, 0.11);
+  --rev-border: rgba(255, 107, 99, 0.44);
+  --rev-line: rgba(255, 107, 99, 0.88);
+  --pin-bg: #423315;
+  --pin-border: #d97706;
+  --pin-fg: #fde68a;
+  --note-hl: rgba(250, 204, 21, 0.28);
+  --box-hl: rgba(96, 165, 250, 0.22);
+  --box-border: rgba(96, 165, 250, 0.56);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.52), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --page-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Dark 1: 曜黑 · Obsidian */
+body[data-theme="obsidian"] {
+  --bg: #18191c;
+  --panel: #111214;
+  --bar: #18191c;
+  --surface: #1f2126;
+  --surface-2: #25282f;
+  --hover: #2a2e36;
+  --border: #2e323b;
+  --border-subtle: #262931;
+  --text: #f1f3f5;
+  --text-secondary: #b5bcc8;
+  --muted: #7f8796;
+  --icon: #9aa2b2;
+  --icon-hover: #f1f3f5;
+  --icon-active: #60a5fa;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-border: rgba(96, 165, 250, 0.36);
+  --accent-ink: #93c5fd;
+  --primary-bg: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.22);
+  --quick-accent: #3b82f6;
+  --quick-foreground: #ffffff;
+  --status-ready: #4ade80;
+  --status-busy: #60a5fa;
+  --dial-bg: rgba(30, 32, 37, 0.96);
+  --dial-bg-solid: #1e2025;
+  --dial-border: #343843;
+  --dial-shadow: 0 20px 48px rgba(0, 0, 0, 0.54), 0 2px 10px rgba(0, 0, 0, 0.32);
+  --dial-track: #343945;
+  --dial-track-active: #60a5fa;
+  --dial-node-bg: #25282f;
+  --dial-node-border: #4b5263;
+  --dial-node-fg: #b5bcc8;
+  --dial-node-active-bg: #60a5fa;
+  --dial-node-active-fg: #0b1220;
+  --dial-tick: #414755;
+  --dial-tick-major: #8f98ab;
+  --dial-item-bg: rgba(37, 40, 47, 0.82);
+  --dial-item-border: #343843;
+  --handle-bg: rgba(31, 33, 38, 0.94);
+  --handle-border: #383c47;
+  --handle-fg: #f1f3f5;
+  --handle-muted: #8a92a3;
+  --handle-grip: #646c7d;
+}
+
+/* Dark 2: 午夜 · Midnight */
+body[data-theme="midnight"] {
+  --bg: #121a2a;
+  --panel: #0c121e;
+  --bar: #131b2b;
+  --surface: #182336;
+  --surface-2: #1e2b42;
+  --hover: #23334e;
+  --border: #273754;
+  --border-subtle: #1f2d46;
+  --text: #eaf1fb;
+  --text-secondary: #a8b8d4;
+  --muted: #7386a8;
+  --icon: #8ea2c5;
+  --icon-hover: #eaf1fb;
+  --icon-active: #38bdf8;
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
+  --accent-soft: rgba(56, 189, 248, 0.15);
+  --accent-border: rgba(56, 189, 248, 0.36);
+  --accent-ink: #7dd3fc;
+  --primary-bg: #0284c7;
+  --primary-hover: #0369a1;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.22);
+  --quick-accent: #0ea5e9;
+  --quick-foreground: #ffffff;
+  --status-ready: #34d399;
+  --status-busy: #38bdf8;
+  --dial-bg: rgba(23, 33, 52, 0.96);
+  --dial-bg-solid: #172134;
+  --dial-border: #2c3e5e;
+  --dial-shadow: 0 20px 48px rgba(4, 9, 20, 0.58), 0 2px 10px rgba(4, 9, 20, 0.36);
+  --dial-track: #2c3e5e;
+  --dial-track-active: #38bdf8;
+  --dial-node-bg: #1e2b42;
+  --dial-node-border: #445c85;
+  --dial-node-fg: #a8b8d4;
+  --dial-node-active-bg: #38bdf8;
+  --dial-node-active-fg: #081929;
+  --dial-tick: #384e73;
+  --dial-tick-major: #89a2c9;
+  --dial-item-bg: rgba(30, 43, 66, 0.84);
+  --dial-item-border: #2d4060;
+  --handle-bg: rgba(24, 35, 54, 0.94);
+  --handle-border: #314568;
+  --handle-fg: #eaf1fb;
+  --handle-muted: #7f94b8;
+  --handle-grip: #576f97;
+}
+
+/* Dark 3: 北欧 · Nord */
+body[data-theme="nordic"] {
+  --bg: #242933;
+  --panel: #1d222b;
+  --bar: #242933;
+  --surface: #2b313e;
+  --surface-2: #323947;
+  --hover: #384050;
+  --border: #3d4556;
+  --border-subtle: #343b49;
+  --text: #eceff4;
+  --text-secondary: #c5cdd9;
+  --muted: #8c97aa;
+  --icon: #a4b0c2;
+  --icon-hover: #eceff4;
+  --icon-active: #88c0d0;
+  --accent: #88c0d0;
+  --accent-hover: #6fb2c5;
+  --accent-soft: rgba(136, 192, 208, 0.16);
+  --accent-border: rgba(136, 192, 208, 0.38);
+  --accent-ink: #a6d7e4;
+  --primary-bg: #5e81ac;
+  --primary-hover: #4e6f98;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.22);
+  --quick-accent: #5e81ac;
+  --quick-foreground: #ffffff;
+  --status-ready: #a3be8c;
+  --status-busy: #88c0d0;
+  --dial-bg: rgba(43, 49, 62, 0.96);
+  --dial-bg-solid: #2b313e;
+  --dial-border: #434c5e;
+  --dial-shadow: 0 20px 48px rgba(12, 15, 22, 0.48), 0 2px 10px rgba(12, 15, 22, 0.28);
+  --dial-track: #434c5e;
+  --dial-track-active: #88c0d0;
+  --dial-node-bg: #323947;
+  --dial-node-border: #5a657c;
+  --dial-node-fg: #c5cdd9;
+  --dial-node-active-bg: #88c0d0;
+  --dial-node-active-fg: #1b222d;
+  --dial-tick: #4f596e;
+  --dial-tick-major: #9aa6ba;
+  --dial-item-bg: rgba(50, 57, 71, 0.84);
+  --dial-item-border: #434c5e;
+  --handle-bg: rgba(43, 49, 62, 0.94);
+  --handle-border: #495266;
+  --handle-fg: #eceff4;
+  --handle-muted: #9aa6ba;
+  --handle-grip: #6e798f;
+}
+
+/* Dark 4: 深咖 · Espresso */
+body[data-theme="espresso"] {
+  --bg: #1e1a17;
+  --panel: #151210;
+  --bar: #1e1a17;
+  --surface: #27221e;
+  --surface-2: #302a25;
+  --hover: #37302a;
+  --border: #3d352f;
+  --border-subtle: #332c26;
+  --text: #f3ede6;
+  --text-secondary: #c5b9ac;
+  --muted: #8f8275;
+  --icon: #a99b8d;
+  --icon-hover: #f3ede6;
+  --icon-active: #e59a4a;
+  --accent: #e59a4a;
+  --accent-hover: #cf8436;
+  --accent-soft: rgba(229, 154, 74, 0.16);
+  --accent-border: rgba(229, 154, 74, 0.38);
+  --accent-ink: #f3b876;
+  --primary-bg: #b86c28;
+  --primary-hover: #9f5a1e;
+  --primary-fg: #fffaf5;
+  --primary-sep: rgba(255, 250, 245, 0.22);
+  --quick-accent: #c97b32;
+  --quick-foreground: #fffaf5;
+  --status-ready: #6abf7b;
+  --status-busy: #e59a4a;
+  --dial-bg: rgba(39, 34, 30, 0.96);
+  --dial-bg-solid: #27221e;
+  --dial-border: #443b34;
+  --dial-shadow: 0 20px 48px rgba(8, 6, 4, 0.56), 0 2px 10px rgba(8, 6, 4, 0.34);
+  --dial-track: #443b34;
+  --dial-track-active: #e59a4a;
+  --dial-node-bg: #302a25;
+  --dial-node-border: #5e5248;
+  --dial-node-fg: #c5b9ac;
+  --dial-node-active-bg: #e59a4a;
+  --dial-node-active-fg: #1d150e;
+  --dial-tick: #52473e;
+  --dial-tick-major: #9c8e80;
+  --dial-item-bg: rgba(48, 42, 37, 0.84);
+  --dial-item-border: #443b34;
+  --handle-bg: rgba(39, 34, 30, 0.94);
+  --handle-border: #4a4038;
+  --handle-fg: #f3ede6;
+  --handle-muted: #9c8e80;
+  --handle-grip: #716459;
+}
+
+/* Dark 5: 墨松 · Forest */
+body[data-theme="forest"] {
+  --bg: #141e1b;
+  --panel: #0e1614;
+  --bar: #141e1b;
+  --surface: #1b2824;
+  --surface-2: #22322d;
+  --hover: #283a34;
+  --border: #2c403a;
+  --border-subtle: #23342f;
+  --text: #e8f2ee;
+  --text-secondary: #abc0b8;
+  --muted: #748e85;
+  --icon: #8ea99f;
+  --icon-hover: #e8f2ee;
+  --icon-active: #34d399;
+  --accent: #34d399;
+  --accent-hover: #10b981;
+  --accent-soft: rgba(52, 211, 153, 0.15);
+  --accent-border: rgba(52, 211, 153, 0.36);
+  --accent-ink: #6ee7b7;
+  --primary-bg: #147a5e;
+  --primary-hover: #10654d;
+  --primary-fg: #ffffff;
+  --primary-sep: rgba(255, 255, 255, 0.22);
+  --quick-accent: #10b981;
+  --quick-foreground: #ffffff;
+  --status-ready: #34d399;
+  --status-busy: #60a5fa;
+  --dial-bg: rgba(27, 40, 36, 0.96);
+  --dial-bg-solid: #1b2824;
+  --dial-border: #314740;
+  --dial-shadow: 0 20px 48px rgba(4, 12, 9, 0.56), 0 2px 10px rgba(4, 12, 9, 0.34);
+  --dial-track: #314740;
+  --dial-track-active: #34d399;
+  --dial-node-bg: #22322d;
+  --dial-node-border: #48665d;
+  --dial-node-fg: #abc0b8;
+  --dial-node-active-bg: #34d399;
+  --dial-node-active-fg: #082018;
+  --dial-tick: #3d584f;
+  --dial-tick-major: #87a399;
+  --dial-item-bg: rgba(34, 50, 45, 0.84);
+  --dial-item-border: #314740;
+  --handle-bg: rgba(27, 40, 36, 0.94);
+  --handle-border: #354d45;
+  --handle-fg: #e8f2ee;
+  --handle-muted: #849f95;
+  --handle-grip: #5b776e;
+}
+
+/* Base Reset & Global Controls */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--panel); color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button {
+  cursor: pointer; border: 1px solid var(--border);
+  color: var(--text); background: var(--surface);
+  border-radius: var(--radius-sm); padding: 4px 10px;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -1px;
+}
+button svg {
+  fill: none; stroke: currentColor; stroke-width: 1.65;
+  stroke-linecap: round; stroke-linejoin: round; flex: none;
+}
+
+/* ================================================================
+   Unified Single-Bar Toolbar — Distinct Left & Right Zones
+   ================================================================ */
+#app-toolbar {
+  flex: 0 0 auto;
+  height: var(--toolbar-h);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  z-index: 20;
+}
+#app-toolbar::-webkit-scrollbar { display: none; }
+
+.toolbar-zone {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+.toolbar-center {
+  flex: 1 1 56px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 8px;
+  overflow: hidden;
+}
+.toolbar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-subtle);
+  margin-inline: 2px;
+  flex: none;
+}
+.toolbar-icon-group,
+.toolbar-actions,
+.toolbar-review,
+.toolbar-system {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.toolbar-actions { gap: 6px; }
+.toolbar-review { gap: 6px; }
+.toolbar-system { gap: 4px; }
+
+/* Primary Compile Split Button (Left Anchor) */
+.compile-group {
+  display: inline-flex;
+  align-items: stretch;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  box-shadow: var(--shadow-sm);
+  flex: none;
+}
+.compile-group button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.compile-group button:hover:not(:disabled) { background: var(--primary-hover); }
+.compile-group .compile-icon { width: 16px; height: 16px; stroke-width: 1.85; }
+#compile[aria-busy="true"] .compile-icon { animation: texpin-spin 0.9s linear infinite; }
+#compile:not([aria-busy="true"]) .compile-busy,
+#compile[aria-busy="true"] .compile-idle { display: none; }
+#compile-menu-button {
+  padding: 0 7px;
+  border-left: 1px solid var(--primary-sep);
+}
+#compile-menu-button svg { width: 15px; height: 15px; stroke-width: 2; }
+@keyframes texpin-spin { to { transform: rotate(360deg); } }
+
+/* Left Zone: Ghost Icon & Document Action Buttons (Clean, borderless by default) */
+#toolbar-left button:not(.compile-group button),
+#toolbar-system button {
+  height: 34px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+#toolbar-left button:not(.compile-group button) svg,
+#toolbar-system button svg {
+  width: 17px;
+  height: 17px;
+  color: var(--icon);
+  transition: color 0.14s ease;
+}
+#toolbar-left button:not(.compile-group button):hover:not(:disabled),
+#toolbar-system button:hover:not(:disabled) {
+  background: var(--hover);
+}
+#toolbar-left button:not(.compile-group button):hover:not(:disabled) svg,
+#toolbar-system button:hover:not(:disabled) svg {
+  color: var(--icon-hover);
+}
+#toolbar-left .icon-button,
+#toolbar-system .icon-button {
+  width: 34px;
+  padding: 0;
+}
+#toolbar-left button[aria-pressed="true"],
+#toolbar-left button[aria-expanded="true"],
+#toolbar-system button[aria-expanded="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
+}
+#toolbar-left button[aria-pressed="true"] svg,
+#toolbar-left button[aria-expanded="true"] svg,
+#toolbar-system button[aria-expanded="true"] svg {
+  color: var(--icon-active);
+}
+#toolbar-actions .paperpdf-push-btn:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+#toolbar-actions .paperpdf-push-btn:not(:disabled):hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--quick-foreground);
+}
+
+/* Center Status */
+#status {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#status[data-error="true"] { color: var(--status-error); font-weight: 500; }
+#status[data-activity="ready"]:not([data-error="true"])::before,
+#status[data-activity="busy"]:not([data-error="true"])::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--status-ready);
+}
+#status[data-activity="busy"]:not([data-error="true"])::before {
+  background: var(--status-busy);
+  animation: busy-dot 1.1s ease-in-out infinite alternate;
+}
+@keyframes busy-dot { to { opacity: 0.35; } }
+#pan-hint {
+  font-size: 12.5px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  padding: 3px 9px;
+  border-radius: 999px;
+  flex: none;
+}
+
+/* Right Zone: Distinct Review + Segmented View Capsule + Customize/Settings */
+#annotations-toggle {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+#annotations-toggle svg { width: 16px; height: 16px; color: var(--icon); }
+#annotations-toggle:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--border);
+}
+#annotations-toggle[aria-expanded="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
+}
+#annotations-toggle[aria-expanded="true"] svg { color: var(--icon-active); }
+
+#annotations-send {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--quick-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+#annotations-send svg { width: 15px; height: 15px; color: currentColor; }
+#annotations-send:hover:not(:disabled) { background: var(--accent-hover); }
+
+/* Right View Segmented Capsule — Visual Distinction from Left Zone */
+.toolbar-view-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.toolbar-view-pill button {
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.toolbar-view-pill button svg { width: 16px; height: 16px; color: var(--icon); }
+.toolbar-view-pill button:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.toolbar-view-pill button:hover:not(:disabled) svg { color: var(--icon-hover); }
+.toolbar-view-pill button[aria-pressed="true"],
+.toolbar-view-pill button[aria-expanded="true"] {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-sm);
+}
+.toolbar-view-pill button[aria-pressed="true"] svg,
+.toolbar-view-pill button[aria-expanded="true"] svg { color: var(--icon-active); }
+#pan-mode { min-width: 64px; }
+#pan-mode[aria-pressed="false"] .pan-hand-icon,
+#pan-mode[aria-pressed="true"] .pan-select-icon { display: none; }
+#zoom-fit {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+}
+.toolbar-view-pill .toolbar-find-btn { width: 32px; padding: 0; }
+
+/* Customize button right next to Settings */
+#paperpdf-shortcuts-button {
+  padding: 0 10px;
+}
+
+/* ================================================================
+   Main Layout & PDF Canvas
+   ================================================================ */
+body > main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 0;
+  background: var(--panel);
+}
+.pdf-section {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.preview-shell { position: relative; flex: 1; min-height: 0; }
+#preview, #rich-editor, #markdown-preview, #log {
+  position: absolute; inset: 0; overflow: auto; background: var(--panel);
+  contain: size layout style;
+}
+#preview { overscroll-behavior: contain; outline: none; }
+#preview.outline-scrollbar,
+#rich-editor.outline-scrollbar,
+#paperpdf-compare-preview.outline-scrollbar { scrollbar-width: none; }
+#preview.outline-scrollbar::-webkit-scrollbar,
+#rich-editor.outline-scrollbar::-webkit-scrollbar,
+#paperpdf-compare-preview.outline-scrollbar::-webkit-scrollbar { display: none; }
+#preview .pdfViewer, #paperpdf-compare-preview .pdfViewer { padding: 16px 16px 28px; }
+#preview .page, #paperpdf-compare-preview .page {
+  margin-bottom: 14px;
+  border-radius: 2px;
+  box-shadow: var(--page-shadow);
+  contain: layout style;
+}
+#preview .textLayer span, #paperpdf-compare-preview .textLayer span { cursor: text; }
+#preview.text-selecting, #preview.text-selecting .textLayer .endOfContent,
+#paperpdf-compare-preview.text-selecting, #paperpdf-compare-preview.text-selecting .textLayer .endOfContent { cursor: text; }
+#preview.hand-tool, #preview.hand-tool .textLayer span { cursor: grab; user-select: none; }
+#preview.hand-tool.dragging, #preview.hand-tool.dragging .textLayer span { cursor: grabbing; }
+#preview.zoom-tool, #preview.zoom-tool .textLayer span { cursor: ew-resize; }
+#preview.box-selecting, #preview.box-selecting .textLayer span { cursor: crosshair; }
+
+/* PDF Paper Tint Modes */
+:is(#preview, #paperpdf-compare-preview)[data-paper="straw"] { --pdf-paper: #f6eed4; }
+:is(#preview, #paperpdf-compare-preview)[data-paper="green"] { --pdf-paper: #e8f3e3; }
+:is(#preview, #paperpdf-compare-preview)[data-paper="black"] { --pdf-paper: #0c0d0f; }
+:is(#preview, #paperpdf-compare-preview)[data-paper="gray"] { --pdf-paper: #22252a; }
+:is(#preview, #paperpdf-compare-preview)[data-paper]:not([data-paper="original"]) .page { background: var(--pdf-paper); }
+:is(#preview, #paperpdf-compare-preview)[data-paper="straw"] .canvasWrapper,
+:is(#preview, #paperpdf-compare-preview)[data-paper="green"] .canvasWrapper { mix-blend-mode: multiply; }
+:is(#preview, #paperpdf-compare-preview)[data-paper="black"] .canvasWrapper,
+:is(#preview, #paperpdf-compare-preview)[data-paper="gray"] .canvasWrapper {
+  filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;
+}
+
+/* Compilation Log */
+#log {
+  z-index: 15; padding: 14px 18px;
+  background: var(--surface); border-top: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6;
+}
+#log pre { margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-secondary); }
+#log button { font-family: var(--font-sans); margin-right: 8px; }
+
+/* ================================================================
+   Popovers, Menus & Dialogs
+   ================================================================ */
+.toolbar-menu, .paperpdf-menu {
+  position: fixed; inset: auto; margin: 0; padding: 8px;
+  width: min(276px, calc(100vw - 16px));
+  max-height: calc(100vh - 64px);
+  overflow: auto; overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--dial-bg);
+  border: 1px solid var(--dial-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(18px);
+  animation: texpin-pop-in 0.12s ease-out;
+}
+#file-menu { width: min(216px, calc(100vw - 16px)); padding: 6px; }
+#compile-menu { width: min(286px, calc(100vw - 16px)); }
+#settings-menu { width: min(296px, calc(100vw - 16px)); }
+.toolbar-menu > button:not(#settings-save),
+.toolbar-menu > a {
+  display: block; width: 100%; padding: 8px 11px;
+  text-align: left; text-decoration: none;
+  border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text);
+  font-size: 13px; font-weight: 500;
+}
+.toolbar-menu > a { cursor: pointer; }
+.toolbar-menu > a[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+.toolbar-menu > button:not(#settings-save):hover,
+.toolbar-menu > a:hover { background: var(--hover); }
+.toolbar-menu > label, .theme-setting {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 7px 8px; color: var(--text-secondary); font-size: 12px; font-weight: 500;
+}
+.toolbar-menu .horizontal, .toolbar-menu .checkbox-setting {
+  flex-direction: row; align-items: center; justify-content: space-between;
+  gap: 8px; line-height: 18px;
+}
+.toolbar-menu .checkbox-setting { justify-content: flex-start; align-items: flex-start; }
+.toolbar-menu input[type="checkbox"] { margin: 2px 0 0; accent-color: var(--accent); }
+.toolbar-menu small {
+  display: block; padding: 0 8px 6px;
+  font-size: 11.5px; line-height: 1.5; color: var(--muted);
+}
+.toolbar-menu input:not([type="checkbox"]),
+.toolbar-menu select,
+#project-dialog input {
+  padding: 6px 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+.toolbar-menu select, .shortcut-setting input { width: 100%; height: 32px; }
+.toolbar-menu #source-font-size { width: 68px; height: 28px; padding: 4px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.toolbar-menu .input-unit { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.shortcut-setting { padding: 7px 8px; }
+.shortcut-setting label { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 5px; }
+.shortcut-setting small { padding: 0; margin-top: 5px; }
+.theme-setting { display: block; }
+.theme-setting-heading { margin-bottom: 5px; }
+#settings-save {
+  width: calc(100% - 16px); margin: 6px 8px 2px; min-height: 32px;
+  background: var(--primary-bg); color: var(--primary-fg); border-color: transparent; font-weight: 600;
+}
+#settings-save:hover:not(:disabled) { background: var(--primary-hover); }
+#settings-save-status { padding-top: 6px; padding-bottom: 4px; }
+
+/* Project Dialog */
+#project-dialog {
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 20px; max-width: min(490px, 90vw); box-shadow: var(--shadow-lg);
+}
+#project-dialog::backdrop { background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(2px); }
+#project-dialog h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
+#project-entry-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+#project-entry { flex: 1; min-width: 80px; }
+#project-help { font-size: 12px; color: var(--muted); }
+#project-error { font-size: 12.5px; color: var(--status-error); }
+#project-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+#project-apply { background: var(--accent); color: var(--quick-foreground); border-color: transparent; font-weight: 600; }
+#project-apply:hover:not(:disabled) { background: var(--accent-hover); }
+
+#pdf-menu { width: auto; min-width: 126px; max-width: 240px; padding: 5px; }
+#pdf-menu > button { padding: 7px 11px; }
+
+/* Quick Annotation Floating Composer (Generous Size + 1.5x Readable Typography) */
+#chat-quick {
+  position: fixed; inset: auto; margin: 0;
+  min-width: 420px; max-width: calc(100vw - 24px);
+  padding: 0; border: 1px solid var(--dial-border); border-radius: 16px;
+  overflow: visible; background: var(--dial-bg); color: var(--text);
+  box-shadow: var(--shadow-lg); backdrop-filter: blur(18px);
+  animation: texpin-pop-in 0.12s ease-out;
+}
+#chat-quick-handle {
+  display: flex; justify-content: center; align-items: center;
+  width: 100%; height: 16px; padding: 0; border: 0;
+  border-radius: 16px 16px 0 0;
+  background: transparent; cursor: grab; touch-action: none;
+}
+#chat-quick-handle span { width: 38px; height: 4px; background: var(--border); border-radius: 99px; }
+#chat-quick-form { position: relative; padding: 0; margin: 0; }
+#chat-quick-input {
+  display: block; resize: none; margin: 0; width: 100%;
+  padding: 10px 104px 16px 18px; min-height: 84px; max-height: 280px;
+  border: 0; outline: none; border-radius: 16px;
+  background: transparent; color: var(--text); font-size: 20px; line-height: 1.5;
+}
+#chat-quick-send, #chat-quick-direct-send {
+  position: absolute; bottom: 12px; width: 38px; height: 38px;
+  border: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  transition: transform 0.14s ease, background 0.14s ease, opacity 0.14s ease;
+}
+#chat-quick-send {
+  right: 58px; background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border);
+}
+#chat-quick-send:hover:not(:disabled) { background: var(--hover); transform: scale(1.05); }
+#chat-quick-direct-send {
+  right: 12px; background: var(--accent); color: var(--quick-foreground);
+  box-shadow: var(--shadow-sm);
+}
+#chat-quick-direct-send:hover:not(:disabled) { background: var(--accent-hover); transform: scale(1.05); }
+#chat-quick-send svg, #chat-quick-direct-send svg { width: 20px; height: 20px; stroke-width: 2; }
+#chat-quick-status:not(:empty) { padding: 0 18px 12px; font-size: 16px; color: var(--muted); }
+#chat-quick-status[data-error="true"] { color: var(--status-error); }
+
+/* PDF Highlights & Pins */
+.pdf-comment-highlight, .pdf-box-highlight, .pdf-box-drag, .sync-highlight {
+  position: absolute; z-index: 5; pointer-events: none; border-radius: 2px;
+}
+.pdf-comment-highlight { background: var(--note-hl); mix-blend-mode: multiply; }
+body[data-color="dark"] .pdf-comment-highlight { mix-blend-mode: screen; }
+.pdf-box-highlight, .pdf-box-drag, .sync-highlight {
+  background: var(--box-hl); outline: 1px solid var(--box-border);
+}
+.pdf-comment-pin {
+  position: absolute; z-index: 10; transform: translateY(-50%);
+  min-width: 22px; height: 22px; padding: 0 5px;
+  border: 1px solid var(--pin-border); border-radius: 6px;
+  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--pin-fg); background: var(--pin-bg); box-shadow: var(--shadow-sm);
+}
+.pdf-comment-pin:hover:not(:disabled) { filter: brightness(0.96); }
+
+/* Pending Rich-Text Revision Spheres on Both Left & Right PDFs (Crimson Red Circles, Distinct from Amber Notes) */
+.pdf-edit-sphere {
+  position: absolute; z-index: 11; transform: translateY(-50%);
+  width: 24px; height: 24px; min-width: 24px; padding: 0;
+  display: inline-grid; place-items: center;
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+  background: var(--rev-color);
+  color: #ffffff;
+  font-size: 12px; font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px rgba(217, 45, 32, 0.36), 0 0 0 1px var(--rev-border);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+.pdf-edit-sphere:hover {
+  transform: translateY(-50%) scale(1.14);
+  box-shadow: 0 4px 12px rgba(217, 45, 32, 0.48), 0 0 0 2px var(--rev-border);
+  filter: brightness(1.04);
+}
+body[data-color="dark"] .pdf-edit-sphere {
+  background: #f04438;
+  border-color: var(--pdf-paper, #ffffff);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(240, 68, 56, 0.5), 0 0 0 1px rgba(255, 138, 130, 0.45);
+}
+
+#rich-save-btn[data-dirty="true"] {
+  background: var(--rev-bg);
+  border-color: var(--rev-border);
+  color: var(--rev-ink);
+  font-weight: 600;
+}
+#rich-save-btn[data-dirty="true"] svg {
+  color: var(--rev-color);
+}
+#rich-save-btn[data-dirty="true"]:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+/* Markdown Preview */
+#markdown-preview {
+  padding: 28px max(24px, calc((100% - 860px) / 2));
+  line-height: 1.7; background: var(--surface); color: var(--text); overflow-wrap: anywhere;
+}
+#markdown-preview img { max-width: 100%; border-radius: var(--radius-sm); }
+#markdown-preview table { border-spacing: 0; border-collapse: collapse; }
+#markdown-preview td, #markdown-preview th { padding: 6px 10px; border: 1px solid var(--border); }
+#markdown-preview pre { overflow: auto; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+#markdown-preview blockquote { margin-inline: 0; padding-left: 14px; border-left: 3px solid var(--accent-border); color: var(--text-secondary); }
+#markdown-preview a { color: var(--accent); }
+#markdown-preview .callout { padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+#markdown-preview .katex-display { overflow: auto; padding-block: 4px; }
+
+/* ================================================================
+   Right-Pane Mode Switch (PDF | 富文本) & Rich-Text LaTeX Editor
+   ================================================================ */
+#right-mode-switch.mode-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 2px;
+  margin-right: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+#right-mode-switch.mode-segment button {
+  height: 28px;
+  min-width: 50px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+#right-mode-switch.mode-segment button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+#right-mode-switch.mode-segment button[aria-pressed="true"] {
+  background: var(--surface);
+  border: 0;
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+#rich-editor {
+  overscroll-behavior: contain;
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.rich-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 46px 7px 16px;
+  background: var(--dial-bg-solid);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rich-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.rich-tool-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.rich-tool-btn:hover {
+  background: var(--hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+.rich-tool-bold { font-weight: 700; min-width: 30px; }
+.rich-tool-italic { font-style: italic; font-family: Georgia, serif; min-width: 30px; }
+
+.rich-toolbar-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+}
+.rich-sync-bind-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.rich-sync-bind-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rich-sync-bind-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.rich-sync-bind-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.rich-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rich-chip-pop-ask {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.rich-chip-pop-ask:hover {
+  filter: brightness(0.96);
+}
+.rich-figure-gallery {
+  cursor: pointer;
+}
+.rich-sync-badge {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rich-sync-badge[data-dirty="true"] {
+  color: var(--rev-ink);
+  background: var(--rev-bg);
+  border: 1px solid var(--rev-border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-weight: 600;
+}
+.rich-revert-btn {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+.rich-revert-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Scholarly Paper Canvas (Text scales via --rich-font-scale; formulas & images stay fixed size!) */
+.rich-sheet {
+  width: min(840px, calc(100% - 36px));
+  margin: 22px auto 64px;
+  padding: 36px 48px 72px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-sans);
+  font-size: calc(15.5px * var(--rich-font-scale, 1));
+  line-height: 1.85;
+}
+.preview-shell[data-paperpdf-compare] .rich-sheet {
+  width: calc(100% - 24px);
+  margin: 12px auto 48px;
+  padding: 24px 26px 56px;
+}
+
+.rich-block {
+  position: relative;
+  margin: 0 0 14px;
+  border-radius: 8px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.rich-block.is-dirty::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--rev-color);
+}
+
+/* ================================================================
+   Word-Style Track Changes (Redlines for Delete / Insert / Replace)
+   ================================================================ */
+.rich-rev-del {
+  color: var(--rev-color);
+  text-decoration: line-through;
+  text-decoration-color: var(--rev-line);
+  text-decoration-thickness: 1.5px;
+  background: var(--rev-del-bg);
+  border-radius: 3px;
+  padding: 0 2px;
+  margin: 0 1px;
+  user-select: none;
+  cursor: default;
+}
+.rich-rev-ins {
+  color: var(--rev-color);
+  text-decoration: underline;
+  text-decoration-color: var(--rev-border);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  background: var(--rev-bg);
+  border-radius: 3px;
+  padding: 0 1.5px;
+}
+.rich-caret-anchor {
+  display: inline-block;
+  width: 0;
+  overflow: visible;
+}
+
+.rich-chip.rich-chip-del {
+  position: relative;
+  color: var(--rev-color) !important;
+  background: var(--rev-del-bg) !important;
+  border: 1px dashed var(--rev-border) !important;
+  text-decoration: line-through;
+  text-decoration-color: var(--rev-line);
+  cursor: default;
+  opacity: 0.9;
+}
+.rich-chip.rich-chip-del::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 50%;
+  height: 1.6px;
+  background: var(--rev-line);
+  pointer-events: none;
+}
+.rich-chip.rich-chip-del .katex { color: var(--rev-color); }
+
+.rich-chip.rich-rev-ins-chip {
+  color: var(--rev-color) !important;
+  background: var(--rev-bg) !important;
+  border: 1px solid var(--rev-border) !important;
+  box-shadow: 0 1.5px 0 var(--rev-line);
+}
+.rich-chip.rich-rev-ins-chip .katex { color: var(--rev-color); }
+
+/* Whole-Paragraph Inserted / Deleted Revision Chrome */
+.rich-para-del-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.rich-para-wrap.is-deleted .rich-para-del-bar {
+  display: flex;
+}
+.rich-para-wrap.is-deleted {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--rev-del-bg);
+  border: 1px dashed var(--rev-border);
+}
+.rich-para-wrap.is-deleted .rich-prose {
+  padding: 0;
+  margin: 0;
+  opacity: 0.9;
+}
+.rich-para-wrap.is-inserted {
+  padding: 6px 10px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--rev-bg) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rev-border) 55%, transparent);
+}
+.rich-para-rev-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--rev-ink);
+  background: var(--rev-bg);
+  border: 1px solid var(--rev-border);
+}
+.rich-para-wrap.is-inserted > .rich-para-rev-pill {
+  margin-bottom: 4px;
+}
+.rich-para-restore-btn {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--rev-border);
+  background: var(--surface);
+  color: var(--rev-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rich-para-restore-btn:hover {
+  background: var(--rev-bg);
+}
+
+.rich-para-wrap.is-abstract.is-dirty {
+  border-left-color: var(--rev-color);
+}
+.rich-para-wrap.is-abstract.is-dirty::before {
+  display: none;
+}
+.rich-rev-del.is-chip-only,
+.rich-rev-ins.is-chip-only {
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-decoration: none;
+}
+
+/* Card-Level Revision Badges & Display-Math Diff Preview */
+.rich-card-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rich-card-rev-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rev-ink);
+  background: var(--rev-bg);
+  border: 1px solid var(--rev-border);
+  flex: none;
+}
+.rich-card-rev-badge[hidden] { display: none; }
+.rich-card.is-dirty,
+.rich-preamble.is-dirty,
+.rich-raw-card.is-dirty {
+  border-color: var(--rev-border);
+}
+
+.rich-math-preview.is-rev-diff,
+.rich-math-preview.is-rev-inserted {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.rich-math-rev-old,
+.rich-math-rev-new {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.rich-math-rev-old {
+  background: var(--rev-del-bg);
+  border: 1px dashed var(--rev-border);
+  color: var(--rev-color);
+}
+.rich-math-rev-old .rich-math-rev-body {
+  position: relative;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  opacity: 0.85;
+}
+.rich-math-rev-old .rich-math-rev-body::after {
+  content: '';
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 50%;
+  height: 1.6px;
+  background: var(--rev-line);
+  pointer-events: none;
+}
+.rich-math-rev-old .katex,
+.rich-math-rev-new .katex {
+  color: var(--rev-color);
+}
+.rich-math-rev-new {
+  background: var(--rev-bg);
+  border: 1px solid var(--rev-border);
+  color: var(--rev-color);
+}
+.rich-math-rev-new .rich-math-rev-body {
+  flex: 1 1 auto;
+  overflow-x: auto;
+}
+.rich-math-rev-tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--rev-ink);
+  background: var(--surface);
+  border: 1px solid var(--rev-border);
+}
+
+/* Collapsible Preamble Bar */
+.rich-preamble {
+  margin-bottom: 22px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.rich-preamble-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  user-select: none;
+}
+.rich-preamble-summary::-webkit-details-marker { display: none; }
+.rich-preamble-summary:hover { background: var(--hover); color: var(--text); }
+.rich-preamble-icon { font-size: 14px; opacity: 0.78; }
+.rich-preamble-title { font-weight: 500; }
+.rich-preamble-hint { margin-left: auto; font-size: 12px; color: var(--muted); }
+.rich-preamble[open] .rich-preamble-summary { border-bottom: 1px solid var(--border-subtle); }
+
+/* Paper Meta: Title, Author, Affiliation */
+.rich-meta-title {
+  margin: 8px 0 10px;
+  text-align: center;
+}
+.rich-meta-title .rich-meta-edit {
+  font-size: calc(23px * var(--rich-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text);
+  padding: 4px 8px;
+  border-radius: 8px;
+  outline: none;
+}
+.rich-meta-author {
+  margin: 0 0 4px;
+  text-align: center;
+}
+.rich-meta-author .rich-meta-edit {
+  font-size: calc(14.5px * var(--rich-font-scale, 1));
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 2px 8px;
+  border-radius: 6px;
+  outline: none;
+}
+.rich-meta-affil {
+  margin: 0 0 12px;
+  text-align: center;
+}
+.rich-meta-affil .rich-meta-edit,
+.rich-meta-kv-display {
+  font-size: calc(13.5px * var(--rich-font-scale, 1));
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 6px;
+  outline: none;
+}
+.rich-meta-kv-display {
+  cursor: pointer;
+}
+.rich-meta-kv-display:hover {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+.rich-meta-affil-kv .rich-card-editor {
+  margin-top: 6px;
+  text-align: left;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.rich-meta-subtitle {
+  margin: -4px 0 10px;
+  text-align: center;
+}
+.rich-meta-subtitle .rich-meta-edit {
+  font-size: calc(16px * var(--rich-font-scale, 1));
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 2px 8px;
+  border-radius: 6px;
+  outline: none;
+}
+.rich-meta-ead,
+.rich-meta-note,
+.rich-meta-date {
+  margin: 0 0 6px;
+  text-align: center;
+}
+.rich-meta-ead-row {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+}
+.rich-meta-ead-label {
+  font-size: calc(12.5px * var(--rich-font-scale, 1));
+  color: var(--muted);
+}
+.rich-meta-ead .rich-meta-edit,
+.rich-meta-note .rich-meta-edit,
+.rich-meta-date .rich-meta-edit {
+  font-size: calc(13px * var(--rich-font-scale, 1));
+  color: var(--muted);
+  padding: 1px 6px;
+  border-radius: 6px;
+  outline: none;
+}
+.rich-meta-edit:focus {
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1.5px var(--accent-border);
+}
+
+/* Abstract Banner, Paragraphs & Keywords */
+.rich-abstract-banner {
+  margin: 18px 0 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+.rich-abstract-tag {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.rich-para-wrap.is-abstract {
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  margin-bottom: 14px;
+}
+.rich-para-wrap.is-abstract + .rich-para-wrap.is-abstract {
+  margin-top: -6px;
+}
+.rich-keywords-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 4px 0 22px;
+  padding: 9px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+.rich-keywords-tag {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.rich-keywords-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(13.5px * var(--rich-font-scale, 1));
+  line-height: 1.65;
+  color: var(--text-secondary);
+  outline: none;
+  border-radius: 6px;
+  padding: 1px 4px;
+}
+.rich-keywords-edit:focus {
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--accent-border);
+}
+.rich-list-wrap.is-highlights {
+  margin: 14px 0 18px;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+.rich-highlights-head {
+  margin-bottom: 8px;
+}
+
+/* 3-Tier Headings */
+.rich-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  scroll-margin-top: 56px;
+}
+.rich-h1 { margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle); }
+.rich-h2 { margin: 22px 0 9px; }
+.rich-h3 { margin: 16px 0 6px; }
+.rich-heading-num {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 13px;
+}
+.rich-heading-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  outline: none;
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+.rich-h1 .rich-heading-edit { font-size: calc(20px * var(--rich-font-scale, 1)); font-weight: 700; line-height: 1.4; color: var(--text); }
+.rich-h2 .rich-heading-edit { font-size: calc(17px * var(--rich-font-scale, 1)); font-weight: 600; line-height: 1.45; color: var(--text); }
+.rich-h3 .rich-heading-edit { font-size: calc(15.5px * var(--rich-font-scale, 1)); font-weight: 600; line-height: 1.45; color: var(--text-secondary); }
+.rich-heading-edit:focus { background: var(--surface-2); box-shadow: 0 0 0 1.5px var(--accent-border); }
+.rich-block.is-jump-flash {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* Editable Prose Paragraphs */
+.rich-prose {
+  outline: none;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 8px;
+  min-height: 1.8em;
+  overflow-wrap: anywhere;
+}
+.rich-prose:focus {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.rich-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Inline Atomic Chips (KaTeX Math, Citations, Cross-Refs, Footnotes) */
+.rich-chip {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+  cursor: pointer;
+  border-radius: 5px;
+  margin: 0 1.5px;
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+  user-select: text;
+}
+.rich-chip.rich-chip-del {
+  user-select: none;
+}
+.rich-chip-math {
+  padding: 0 3px;
+  color: var(--text);
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+.rich-chip-math .katex {
+  font-size: 16.5px !important;
+}
+.rich-chip-math:hover {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+.rich-chip-cite,
+.rich-chip-ref {
+  padding: 0 5px;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+.rich-chip-cite:hover,
+.rich-chip-ref:hover {
+  filter: brightness(0.95);
+}
+.rich-chip-footnote {
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: super;
+  line-height: 1.3;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+}
+.rich-chip-macro,
+.rich-chip-comment {
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+.rich-chip-macro:hover,
+.rich-chip-comment:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+.rich-chip-inline-text,
+.rich-chip-symbol,
+.rich-chip-color,
+.rich-chip-href,
+.rich-chip-url,
+.rich-chip-sep,
+.rich-chip-br,
+.rich-chip-quiet {
+  display: inline;
+  padding: 0 1px;
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+.rich-chip-inline-text:hover,
+.rich-chip-symbol:hover,
+.rich-chip-color:hover,
+.rich-chip-href:hover,
+.rich-chip-url:hover,
+.rich-chip-sep:hover,
+.rich-chip-br:hover,
+.rich-chip-quiet:hover {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+.rich-chip-href {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 2px;
+}
+.rich-chip-url {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--accent-ink);
+  word-break: break-all;
+}
+.rich-chip-color {
+  color: var(--status-error);
+}
+.rich-chip-sep {
+  padding: 0 4px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.rich-chip-br {
+  padding: 0 3px;
+  font-size: 0.78em;
+  color: var(--muted);
+  opacity: 0.65;
+}
+.rich-chip-quiet {
+  padding: 0 1px;
+  font-size: 0.72em;
+  color: var(--muted);
+  opacity: 0.35;
+}
+.rich-chip-quiet:hover {
+  opacity: 1;
+}
+
+/* Floating Inline Chip Popover Editor */
+.rich-chip-popover {
+  position: fixed;
+  z-index: 60;
+  padding: 12px;
+  background: var(--dial-bg);
+  color: var(--text);
+  border: 1px solid var(--dial-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rich-chip-pop-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.rich-chip-pop-preview {
+  padding: 8px 10px;
+  min-height: 32px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+  overflow-x: auto;
+}
+.rich-chip-pop-input {
+  width: 100%;
+  resize: vertical;
+  padding: 7px 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+}
+.rich-chip-pop-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.rich-chip-pop-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rich-chip-pop-actions button {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rich-chip-pop-del {
+  margin-right: auto;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--status-error);
+}
+.rich-chip-pop-del:hover { background: color-mix(in srgb, var(--status-error) 12%, transparent); }
+.rich-chip-pop-copy {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.rich-chip-pop-copy:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.rich-chip-pop-cancel {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.rich-chip-pop-apply {
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--quick-foreground);
+  font-weight: 600;
+}
+.rich-chip-pop-apply:hover { background: var(--accent-hover); }
+
+/* Cards: Equations, Figures, Tables */
+.rich-card {
+  margin: 18px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.rich-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface) 60%, var(--surface-2));
+}
+.rich-card-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.rich-card-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.rich-card-btn:hover { background: var(--hover); color: var(--text); border-color: var(--border); }
+
+.rich-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.rich-math-preview {
+  padding: 16px 20px;
+  overflow-x: auto;
+  text-align: center;
+  cursor: pointer;
+  background: var(--surface);
+  font-size: 16px;
+}
+.rich-math-preview .katex,
+.rich-math-preview .katex-display {
+  font-size: 17.5px !important;
+}
+.rich-katex-fallback {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: pre-wrap;
+  color: var(--text-secondary);
+}
+
+.rich-figure-gallery {
+  padding: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  background: var(--surface);
+}
+.rich-figure-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  max-width: 100%;
+}
+.rich-figure-img,
+.rich-figure-canvas {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+.rich-figure-fallback {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rich-caption-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface);
+  font-size: calc(13.5px * var(--rich-font-scale, 1));
+  line-height: 1.65;
+}
+.rich-caption-prefix {
+  flex: none;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.rich-caption-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  outline: none;
+  padding: 1px 4px;
+  border-radius: 5px;
+  color: var(--text);
+}
+.rich-caption-edit:focus { background: var(--surface-2); box-shadow: 0 0 0 1.5px var(--accent-border); }
+
+/* Tables */
+.rich-table-scroll {
+  overflow-x: auto;
+  padding: 10px 14px 14px;
+  background: var(--surface);
+}
+.rich-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(13.5px * var(--rich-font-scale, 1));
+  line-height: 1.55;
+}
+.rich-table .rich-chip-math,
+.rich-table .rich-chip-math .katex {
+  font-size: 14.5px !important;
+}
+.rich-table th,
+.rich-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+.rich-table th {
+  font-weight: 600;
+  color: var(--text);
+  border-top: 1.5px solid var(--border);
+  border-bottom: 1.5px solid var(--border);
+  background: var(--surface-2);
+}
+
+/* Raw Source Editors inside Cards */
+.rich-card-editor {
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+}
+.rich-code-area {
+  display: block;
+  width: 100%;
+  border: 0;
+  resize: vertical;
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--surface-2);
+  outline: none;
+}
+
+/* Lists, Comments, Inputs, Subtle Commands */
+.rich-list {
+  margin: 4px 0 10px;
+  padding-left: 24px;
+}
+.rich-list li { margin: 4px 0; }
+.rich-list.rich-list-custom { list-style: none; padding-left: 0; }
+.rich-list-custom > li { display: flex; align-items: flex-start; }
+.rich-list-custom .rich-list-label { flex: none; padding-top: 1px; white-space: nowrap; }
+.rich-list-custom .rich-list-item-edit { flex: 1; min-width: 0; }
+.rich-list-item-edit {
+  display: inline-block;
+  vertical-align: top;
+  min-width: 60%;
+  outline: none;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.rich-list-item-edit:focus { background: var(--surface-2); }
+
+.rich-input-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+.rich-input-path {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.rich-input-strip .rich-card-btn { margin-left: auto; }
+
+/* Bibliography / References Section */
+.rich-bib-section {
+  margin: 28px 0 18px;
+}
+.rich-bib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rich-bib-heading {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rich-bib-title {
+  font-size: calc(20px * var(--rich-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text);
+}
+.rich-bib-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.rich-bib-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rich-bib-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rich-bib-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: calc(13.8px * var(--rich-font-scale, 1));
+  line-height: 1.72;
+}
+.rich-bib-item:hover {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.rich-bib-num {
+  flex: none;
+  min-width: 2.3em;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88em;
+  font-weight: 600;
+  color: var(--accent-ink);
+  user-select: none;
+}
+.rich-bib-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  outline: none;
+  padding: 1px 4px;
+  margin: -1px -4px;
+  border-radius: 6px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rich-bib-text:focus {
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1.5px var(--accent-border);
+}
+.rich-bib-text.is-readonly {
+  color: var(--text-secondary);
+}
+.rich-bib-text code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+.rich-bib-empty {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--muted);
+}
+.rich-bib-editor {
+  margin-top: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.rich-comment-text {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  cursor: pointer;
+  white-space: pre-wrap;
+}
+.rich-comment-text:hover { color: var(--text-secondary); }
+
+.rich-subtle-cmd {
+  margin: 6px 0;
+  text-align: center;
+}
+.rich-subtle-cmd span {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface-2);
+  opacity: 0.72;
+}
+.rich-raw-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.rich-raw-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* ================================================================
+   Right-Edge Page Drag Handle & Clean Theme-Aware Outline Drawer
+   Shared by BOTH Right Pane (#pdf-outline) and Left Compare (#paperpdf-compare-outline)
+   ================================================================ */
+.pdf-outline {
+  position: absolute; inset: 0; z-index: 12;
+  overflow: hidden; pointer-events: none; color: var(--text);
+}
+#paperpdf-compare-outline {
+  top: var(--paperpdf-compare-bar, 38px);
+}
+
+/* Slim Paper-Like Page Drag Handle */
+.pdf-outline .pdf-dial-handle {
+  pointer-events: auto;
+  position: absolute; right: 0; top: 0;
+  transform: translate3d(0, var(--dial-top, 0px), 0);
+  will-change: transform;
+  width: 32px; min-height: 50px; padding: 6px 2px;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;
+  border: 1px solid var(--handle-border); border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--handle-bg); color: var(--handle-fg);
+  box-shadow: var(--shadow-md);
+  cursor: ns-resize; touch-action: none;
+  transition: background 0.16s ease, border-color 0.16s ease, width 0.16s ease;
+}
+.pdf-outline.is-open .pdf-dial-handle,
+.pdf-outline .pdf-dial-handle:hover {
+  background: var(--surface);
+  border-color: var(--accent-border);
+  width: 36px;
+}
+.pdf-dial-handle .outline-grip {
+  width: 13px; height: 5px; margin-bottom: 3px; opacity: 0.7;
+  background: linear-gradient(var(--handle-grip) 0 1.2px, transparent 1.2px 3.6px, var(--handle-grip) 3.6px 4.8px);
+}
+.pdf-outline .pdf-dial-handle strong {
+  font-size: 12.5px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.pdf-outline .pdf-dial-handle small {
+  font-size: 10px; line-height: 1; color: var(--handle-muted); font-variant-numeric: tabular-nums;
+}
+
+/* Shared Outline Drawer Shell */
+.pdf-outline .pdf-dial-rotor {
+  position: absolute; right: 42px; left: auto; top: 12px; bottom: auto;
+  display: flex; flex-direction: column;
+  width: min(428px, calc(100% - 54px));
+  max-height: calc(100% - 24px);
+  padding: 0; overflow: hidden;
+  background: var(--dial-bg); color: var(--text);
+  border: 1px solid var(--dial-border); border-radius: var(--radius-lg);
+  box-shadow: var(--dial-shadow); backdrop-filter: blur(20px);
+  opacity: 0; transform: translateX(18px) scale(0.985);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s ease;
+  pointer-events: none;
+}
+.pdf-outline.is-open .pdf-dial-rotor {
+  opacity: 1; transform: none; pointer-events: auto;
+}
+.pdf-outline:not(.is-open) .pdf-dial-rotor,
+.pdf-outline:not(.is-open) .pdf-dial-rotor * { pointer-events: none !important; }
+
+/* Clean Drawer Header with Real Mode Switcher */
+.outline-heading {
+  position: relative; z-index: 3; flex: none;
+  height: 46px; padding: 0 12px 0 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+}
+.outline-title {
+  font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 0.01em;
+}
+.outline-mode-switch {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border-subtle);
+}
+.outline-mode-btn {
+  border: 0; background: transparent; color: var(--muted);
+  border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-weight: 500;
+  line-height: 1.25;
+}
+.outline-mode-btn:hover:not(:disabled) { color: var(--text); background: transparent; }
+.outline-mode-btn[aria-pressed="true"] {
+  background: var(--surface); color: var(--text); font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.outline-chapters { position: relative; min-height: 0; flex: 1 1 auto; }
+.pdf-outline .pdf-dial-tick {
+  border: 0; background: transparent; color: inherit; cursor: pointer;
+}
+.pdf-outline .pdf-dial-title {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+
+/* ================================================================
+   Timeline Outline Mode — Crystal-Clear 3-Tier Hierarchy & Progress Rail
+   ================================================================ */
+.pdf-outline[data-outline-style="timeline"] .outline-wheel-layer,
+.pdf-outline[data-outline-style="timeline"] .pdf-subdial { display: none !important; }
+
+.pdf-outline[data-outline-style="timeline"] .outline-chapters {
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  padding: 10px 10px 12px;
+}
+
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick {
+  width: 100%; position: relative;
+  display: flex; align-items: center; gap: 9px;
+  text-align: left; border-radius: 8px;
+  padding: 0 8px 0 12px;
+  min-height: 36px; line-height: 1.4;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+/* Tier 1: Major Chapter (16.5px bold) */
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="0"] {
+  min-height: 42px; margin-top: 10px; padding-left: 12px;
+  font-size: 16.5px; font-weight: 600; color: var(--text);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="0"]:first-child { margin-top: 0; }
+
+/* Tier 2: Subsection (14.5px medium, indented with guide line) */
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="1"] {
+  min-height: 36px; padding-left: 28px;
+  font-size: 14.5px; font-weight: 500; color: var(--text-secondary);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="1"]::after {
+  content: ''; position: absolute; left: 16px; top: 3px; bottom: 3px; width: 1.5px;
+  background: var(--border); pointer-events: none;
+}
+
+/* Tier 3: Sub-subsection (13px regular, deeper indent) */
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="2"] {
+  min-height: 30px; padding-left: 48px;
+  font-size: 13px; font-weight: 400; color: var(--muted);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="2"]::after {
+  content: ''; position: absolute; left: 34px; top: 4px; bottom: 4px; width: 1px;
+  background: var(--border-subtle); pointer-events: none;
+}
+
+.pdf-outline[data-outline-style="timeline"] .pdf-timeline-num {
+  flex: none; font-variant-numeric: tabular-nums;
+  font-size: 12.5px; color: var(--muted); font-weight: 600;
+  min-width: 18px; text-align: center;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="0"] .pdf-timeline-num {
+  min-width: 28px; padding: 2px 6px;
+  border-radius: 6px; background: var(--surface-2); color: var(--text-secondary);
+  font-size: 12.5px; font-weight: 600;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="2"] .pdf-timeline-num {
+  font-size: 11.5px; font-weight: 500; min-width: 15px;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-title { flex: 1 1 auto; min-width: 0; }
+
+.pdf-outline[data-outline-style="timeline"] .pdf-timeline-page {
+  flex: none; font-size: 12px; color: var(--muted);
+  font-variant-numeric: tabular-nums; margin-left: 4px;
+}
+
+/* Right-Side Precision Timeline Rail & Distinct 3-Tier Nodes */
+.pdf-outline[data-outline-style="timeline"] .pdf-timeline-marker {
+  position: relative; width: 20px; align-self: stretch; flex: none;
+  display: grid; place-items: center;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-timeline-marker::before {
+  content: ''; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1.5px;
+  transform: translateX(-50%); background: var(--dial-track);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick:first-child .pdf-timeline-marker::before { top: 50%; }
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick:last-child .pdf-timeline-marker::before { bottom: 50%; }
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-completed .pdf-timeline-marker::before {
+  background: var(--dial-track-active);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-current .pdf-timeline-marker::before {
+  background: linear-gradient(var(--dial-track-active) 50%, var(--dial-track) 50%);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-timeline-dot {
+  position: relative; z-index: 1; border-radius: 50%;
+  background: var(--dial-node-bg); border: 1.5px solid var(--dial-node-border);
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="0"] .pdf-timeline-dot {
+  width: 10px; height: 10px; border-width: 2px; border-color: var(--icon);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="1"] .pdf-timeline-dot {
+  width: 6px; height: 6px;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="2"] .pdf-timeline-dot {
+  width: 4px; height: 4px;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-completed .pdf-timeline-dot {
+  background: var(--dial-track-active); border-color: var(--dial-track-active);
+}
+
+/* Hover & Current Active State */
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick:hover,
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick:focus-visible {
+  background: var(--hover); color: var(--text);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-current {
+  background: var(--accent-soft); color: var(--accent-ink); font-weight: 600;
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-current::before {
+  content: ''; position: absolute; left: 2px; top: 6px; bottom: 6px; width: 3px;
+  border-radius: 99px; background: var(--accent);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-current .pdf-timeline-num {
+  color: var(--accent-ink);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick[data-depth="0"].is-current .pdf-timeline-num {
+  background: var(--surface); color: var(--accent-ink);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-current .pdf-timeline-page {
+  color: var(--accent-ink);
+}
+.pdf-outline[data-outline-style="timeline"] .pdf-dial-tick.is-current .pdf-timeline-dot {
+  background: var(--dial-node-active-bg); border-color: var(--dial-node-active-bg);
+  box-shadow: 0 0 0 3px var(--accent-soft); transform: scale(1.12);
+}
+
+/* ================================================================
+   Wheel Outline Mode — Clean Frosted Swiss-Dial Aesthetic (3-Tier Typography)
+   ================================================================ */
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor {
+  right: 42px; width: min(504px, calc(100% - 54px));
+  height: min(460px, calc(100% - 24px));
+  border-radius: 18px 14px 14px 18px;
+  touch-action: none;
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor.no-subdial {
+  width: min(390px, calc(100% - 54px));
+}
+.pdf-outline[data-outline-style="wheel"] .outline-chapters {
+  flex: 1; overflow: hidden;
+}
+.outline-wheel-layer {
+  position: absolute; inset: 46px 0 0 0; pointer-events: none;
+}
+.outline-wheel-layer svg { width: 100%; height: 100%; fill: none; }
+.outline-wheel-arc { stroke: var(--dial-track); stroke-width: 1; opacity: 0.75; }
+.outline-wheel-inner { stroke: var(--dial-track); stroke-width: 1; stroke-dasharray: 2 5; opacity: 0.5; }
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor.no-subdial .outline-wheel-inner { opacity: 0; }
+
+/* Main Chapter Wheel Items (Tier 1: 15px semibold) */
+.pdf-outline[data-outline-style="wheel"] .outline-chapters > .pdf-dial-tick {
+  position: absolute; top: 50%; right: 14px;
+  width: min(236px, calc(49% - 16px));
+  min-height: 40px; padding: 6px 11px;
+  display: flex; align-items: center; gap: 8px; text-align: left;
+  border-radius: var(--radius-md);
+  background: var(--dial-item-bg);
+  border: 1px solid var(--dial-item-border);
+  color: var(--text-secondary);
+  font-size: 15px; font-weight: 500;
+  opacity: var(--wheel-fade, 1);
+  transform: translate(var(--wheel-x, 0px), calc(-50% + var(--wheel-y, 0px))) scale(var(--wheel-scale, 1));
+  transform-origin: right center;
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor.no-subdial .outline-chapters > .pdf-dial-tick {
+  width: calc(100% - 48px);
+}
+.pdf-outline[data-outline-style="wheel"] .outline-chapters > .pdf-dial-tick.is-major {
+  font-weight: 600; color: var(--text);
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-tick.is-wheel-center {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-tick.is-current,
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-tick:hover,
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-tick:focus-visible {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-sm);
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-number {
+  flex: none; min-width: 26px; text-align: center;
+  padding: 2px 6px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--border-subtle);
+  color: var(--muted); font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-tick.is-current .pdf-dial-number,
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-tick:hover .pdf-dial-number {
+  background: var(--surface); border-color: var(--accent-border); color: var(--accent-ink);
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-page {
+  flex: none; margin-left: auto; font-size: 11.5px; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subsection Secondary Arc (Tier 2: 13.5px / Tier 3: 12.5px) */
+.pdf-outline[data-outline-style="wheel"] .pdf-subdial {
+  position: absolute; top: calc(50% + 23px); left: 14px;
+  width: min(204px, calc(43% - 16px)); height: 1px; z-index: 2;
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-subdial .pdf-dial-tick {
+  position: absolute; left: 0; top: 0; width: 100%;
+  min-height: 34px; padding: 5px 9px;
+  display: flex; align-items: center; gap: 7px; text-align: left;
+  border-radius: 8px; font-size: 13.5px; font-weight: 500;
+  background: var(--surface); border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  opacity: var(--wheel-fade, 1);
+  transform: translate(var(--wheel-x, 0px), calc(-50% + var(--wheel-y, 0px))) scale(var(--wheel-scale, 1));
+  transform-origin: left center;
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-subdial .pdf-dial-tick[data-depth="2"] {
+  min-height: 30px; padding-left: 16px;
+  font-size: 12.5px; font-weight: 400; color: var(--muted);
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-subdial .pdf-dial-number {
+  min-width: 20px; padding: 1px 5px; font-size: 11.5px;
+  background: var(--surface-2); border-color: transparent;
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-subdial .pdf-dial-tick.is-current,
+.pdf-outline[data-outline-style="wheel"] .pdf-subdial .pdf-dial-tick:hover {
+  background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); font-weight: 600;
+}
+.pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor.is-dragging .pdf-dial-tick {
+  transition: none; cursor: grabbing;
+}
+
+/* ================================================================
+   Precision Paper-White / Theme-Aware Zoom Dial
+   ================================================================ */
+#pdf-zoom-dial {
+  position: fixed; inset: auto; margin: 0; padding: 0;
+  width: 244px; height: 244px; border: 0; overflow: visible;
+  background: transparent; outline: none; touch-action: none;
+  cursor: pointer;
+  filter: drop-shadow(0 14px 28px rgba(15, 23, 42, 0.14)) drop-shadow(0 2px 6px rgba(15, 23, 42, 0.06));
+  animation: texpin-pop-in 0.13s ease-out;
+}
+#pdf-zoom-dial.is-dragging,
+#pdf-zoom-dial.is-dragging .pdf-zoom-face {
+  cursor: grabbing;
+}
+body[data-color="dark"] #pdf-zoom-dial {
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55)) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.32));
+}
+.pdf-zoom-face {
+  position: relative; width: 244px; height: 244px; user-select: none;
+  cursor: pointer;
+}
+.pdf-zoom-face > svg {
+  width: 244px; height: 244px; display: block; pointer-events: none;
+}
+.pdf-zoom-face .zoom-plate {
+  fill: var(--dial-bg-solid);
+  stroke: var(--dial-border);
+  stroke-width: 1;
+}
+.pdf-zoom-face .zoom-main-arc {
+  fill: none; stroke: var(--dial-track); stroke-width: 1.25;
+}
+.pdf-zoom-face .zoom-inner-arc {
+  fill: none; stroke: var(--border-subtle); stroke-width: 1; stroke-dasharray: 2 4;
+}
+.pdf-zoom-face .zoom-tick {
+  stroke: var(--dial-tick); stroke-width: 1; stroke-linecap: round;
+}
+.pdf-zoom-face .zoom-tick.major {
+  stroke: var(--dial-tick-major); stroke-width: 1.35;
+}
+.pdf-zoom-rotor { position: absolute; inset: 0; pointer-events: none; }
+.pdf-zoom-rotor span {
+  position: absolute; color: var(--muted);
+  font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums;
+  white-space: nowrap; translate: -50% -50%; pointer-events: none;
+  transition: color 0.12s ease;
+}
+.pdf-zoom-rotor span[data-active] {
+  font-weight: 700; color: var(--accent-ink);
+}
+.pdf-zoom-indicator {
+  position: absolute; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--dial-bg-solid);
+  box-shadow: 0 0 0 2px var(--accent-border);
+  translate: -50% -50%; pointer-events: none;
+}
+.zoom-dial-value {
+  position: absolute; right: 24px; top: 26px; text-align: right;
+  display: grid; gap: 3px; pointer-events: none;
+}
+.zoom-dial-value strong {
+  font: 600 28px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.zoom-dial-caption {
+  color: var(--muted); font: 500 10.5px/1.2 var(--font-sans);
+}
+
+@keyframes texpin-pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 1080px) {
+  #app-toolbar { padding: 0 8px; gap: 5px; }
+  .toolbar-center { flex: 0 1 110px; }
+  #toolbar-left button:not(.compile-group button) { padding: 0 6px; }
+}
+@media (max-width: 820px) {
+  .toolbar-center { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001s !important;
+    transition-duration: 0.001s !important;
+    scroll-behavior: auto !important;
+  }
+}

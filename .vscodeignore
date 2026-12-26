@@ -1,0 +1,13 @@
+*.vsix
+__pycache__/**
+*.pyc
+.git/**
+node_modules/**
+*.log
+native/**
+build-native.ps1
+vendor-assets.py
+
+docs/**
+.gitignore
+*.zip

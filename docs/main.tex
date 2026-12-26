@@ -1,0 +1,475 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+% 本文使用 Elsevier elsarticle 单栏预印本格式，采用 XeLaTeX 编译。
+\documentclass[preprint,12pt,a4paper]{elsarticle}
+\usepackage[UTF8,scheme=plain,fontset=fandol]{ctex}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,tabularx,float}
+\usepackage{xcolor}
+\usepackage{geometry}
+\geometry{a4paper,left=27mm,right=27mm,top=25mm,bottom=26mm,headheight=26pt,headsep=11pt,footskip=28pt}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{xurl}
+\usepackage[unicode,hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={TeXPin 使用教程：从 PDF 批注到 AI 辅助修订},pdfauthor={TeXPin}}
+\definecolor{navy}{HTML}{1C3F56}
+\definecolor{muted}{HTML}{576E7C}
+\definecolor{linegray}{HTML}{B7C9D0}
+\definecolor{keyred}{HTML}{B42318}
+\abstracttitle{摘要}
+\keywordtitle{关键词}
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+\renewcommand{\refname}{参考文献}
+\captionsetup{font=small,labelfont=bf,labelsep=quad,skip=6pt}
+\setlength{\parindent}{2em}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\bibsep}{3pt}
+\urlstyle{same}
+\setcitestyle{numbers,square,sort&compress}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{navy}\sffamily\bfseries TeXPin\quad 使用教程}
+\fancyhead[R]{\small\color{muted}PDF 审阅与 AI 辅助修订}
+\fancyfoot[L]{\small\color{muted}\sffamily TeXPin}
+\fancyfoot[R]{\small\color{navy}\thepage}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{linegray}\leaders\hrule height 0.45pt\hfill}}
+\fancypagestyle{pprintTitle}{\fancyhead{}\renewcommand{\headrulewidth}{0pt}\renewcommand{\headrule}{}}
+\linespread{1.12}
+\raggedbottom
+
+\begin{document}
+\begin{frontmatter}
+\title{{\LARGE TeXPin 使用教程}\texorpdfstring{\\[6pt]{\large\color{muted}从 PDF 批注到 AI 辅助修订}}{：从 PDF 批注到 AI 辅助修订}}
+\author{TeXPin 0.8.12}
+
+\begin{abstract}
+AI 可以辅助论文写作，甚至根据作者的批注接管整篇论文的修订工作。
+以 \TeX{} 为基础的 \LaTeX{} 尤其适合工科论文写作。
+正文、公式和图表均以代码形式组织，模板负责统一排版，AI 可以直接修改源文件。
+我们开发了适用于 VS Code 的 TeXPin 扩展，将编译后的 PDF、可编辑的富文本和源文件关联起来。
+作者可以在阅读时直接修改文字、编辑公式，也可以像审稿人一样在原文上批注。
+通读全文后，作者可将几十条批注及对应的原文一次性交给 AI 集中处理，再对照更新后的 PDF 逐项核查。
+\end{abstract}
+
+\begin{keyword}
+TeXPin \sep \LaTeX{} \sep PDF 批注 \sep 富文本编辑 \sep AI 辅助科研
+\end{keyword}
+\end{frontmatter}
+\setlength{\parskip}{3pt plus 0.5pt}
+
+\section{引言}
+随着 AI 时代的到来，科研人员可以用自然语言提出修改要求，让 AI 参与论文写作。
+在 Word 中撰写工科论文时，若靠手工维护公式编号和交叉引用，在前文插入一个公式，就得逐一检查后文的编号和引用。
+Word 中的 Copilot 能够改写选中的文字\cite{word}，但当一轮审稿涉及几十处修改时，逐段选取原文、交代上下文、核对改动，依然费时费力。
+
+\LaTeX{} 将论文内容与版式分开，作者写下公式、标签和引用关系，编译时即可自动完成排版和编号。
+同一份源文件也能由 AI 直接编辑。
+现有工具中，Overleaf 支持在线协作与批注\cite{overleaf}，LaTeX Workshop 支持在 VS Code 中预览 PDF 并双向定位源码\cite{workshop}。
+然而，作者在 PDF 上圈出的是排版后的公式，AI 要修改的却是生成它的源代码。
+如果每写一条批注都要切回编辑器查找、复制相应的源码，审读就会被反复打断。
+
+为此，我们开发了 VS Code 扩展 TeXPin\cite{texpin}。
+作者在 PDF 上选中一句话或框住一条公式，写下意见，TeXPin 就会记录对应的源码位置。
+通读后，作者可将整批意见交给 AI，随后在左右两栏对照公式定义与引用它的段落，检查修改是否一致。
+本文采用 Elsevier 的 \texttt{elsarticle} 模板\cite{elsarticle}，读者可按表~\ref{tab:route} 直接在本文中练习。
+
+\begin{table}[H]
+\centering
+\caption{按审阅任务选择操作入口}
+\label{tab:route}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+当前任务 & 操作入口 & 完成后检查的内容 \\
+\midrule
+改写一段正文 & 富文本 & 修订标记、推送后的段落与分页 \\
+核查一条公式 & 编辑公式 & 公式源码、渲染结果与正文引用 \\
+处理多页意见 & 批注、附到对话框 & 每条意见对应的选区与实际改动 \\
+对照前后章节 & 左侧对照 & 符号、定义和结论是否一致 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+\section{PDF 预览与源码定位}
+\label{sec:preview}
+\subsection{在 VS Code 中打开论文}
+用 VS Code 打开论文所在的文件夹，选中含有文档导言区的主文件。
+本文的主文件是 \texttt{main.tex}。
+按 \texttt{Ctrl+Shift+P} 打开命令面板，运行“TeXPin: 用 TeXPin 打开论文 PDF”。
+也可以右键单击主文件，在“选择 PDF 预览方式”中选择“TeXPin”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/preview.png}
+\caption{在 TeXPin 中打开本文。顶部工具栏用于刷新 PDF、切换视图和管理批注。}
+\label{fig:preview}
+\end{figure}
+
+\subsection{查找章节与定位原文}
+已知章节标题时，可按第~\ref{sec:nav} 节的方法跳转。
+查找某个术语时，按 \texttt{Ctrl+F} 输入关键词，按 \texttt{Enter} 查看下一处，按 \texttt{Shift+Enter} 返回上一处。
+若要选中文字，先确认工具栏处于“选字”状态。
+
+在正文或公式上双击鼠标右键，TeXPin 会把 VS Code 光标移到对应的源码附近。
+反过来，将光标放在源文件某一行，运行“TeXPin: 定位当前源码行到预览”，即可在排版结果中找到这一行。
+长段落或复杂公式可能映射到相邻行，修改前应核对上下文。
+
+\subsection{确认预览是否为最新版本}
+直接修改源码后，先保存文件，再点“刷新 PDF”。
+展开刷新按钮旁的菜单，可查看编译引擎和自动编译选项。
+启用自动编译前\textcolor{keyred}{需先开启自动保存}。
+富文本中的待推送修订\textcolor{keyred}{仍须单独推送}。
+若编译失败，先读日志中的第一处错误，再判断页面上的内容是否已经更新。
+
+TeXPin 在独立目录中编译预览，\textcolor{keyred}{工程中原有的 PDF 不会随之覆盖}。
+要分享当前排版结果，可从“文件”菜单选择“下载 PDF”。
+
+\newpage
+\subsection{拖动页码与切换章节目录}
+\label{sec:nav}
+按住右侧的页码滑块上下拖动，即可快速翻页。滑块显示当前页和总页数。
+若记得标题，把鼠标停在滑块上或单击滑块，展开“章节目录”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/outline.pdf}
+\caption{用两种目录定位第~\ref{sec:advice} 节。轮盘分列章、节，时间线按原文顺序显示标题和页码。}
+\label{fig:outline}
+\end{figure}
+
+\noindent\textbf{轮盘。}
+在右侧滚动滚轮或按住左键上下拖动，把“批注模式与集中改稿”转到中间。
+再到左侧转动小节列表，单击“让每条意见都能单独执行”即可跳转。
+只转动轮盘时，正文留在原处。
+
+\noindent\textbf{时间线。}
+点目录顶部的“时间线”，滚动列表，单击标题即可跳转。
+也可在“设置”的“章节目录样式”中切换视图。
+
+\subsection{放大公式与平移页面}
+\label{sec:zoom}
+在 PDF 正文上滚动滚轮可以翻页。
+按住 \texttt{Ctrl} 向上滚动可放大，向下滚动可缩小。
+若要细调，把鼠标停在工具栏的百分比上，展开图~\ref{fig:zoom} 中的缩放轮盘。
+在轮盘上直接滚动或按住左键拖动，均可在 50\% 至 200\% 之间调节。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/zoom.png}
+\caption{查看式~\eqref{eq:variance} 时展开缩放轮盘。单击百分比可在 100\% 和 120\% 之间切换。}
+\label{fig:zoom}
+\end{figure}
+
+放大后，按住空格键并用左键拖动，可平移 PDF。松开空格键即可继续选字。
+需要反复平移时，单击工具栏中的“选字”切到“拖动”，再次单击即可切回。
+在富文本中，缩放只影响文字，公式和图片大小不变。
+
+\newpage
+\subsection{分别设置界面配色与 PDF 背景}
+\label{sec:theme}
+\noindent\begin{minipage}[c]{.57\linewidth}
+\setlength{\parindent}{2em}\setlength{\parskip}{3pt plus 0.5pt}%
+单击工具栏右上角的齿轮，打开“设置”。
+图~\ref{fig:settings} 中的“配色”控制工具栏和菜单，提供五套浅色和五套深色主题。
+
+“PDF 背景”单独控制纸面，可选原始 PDF、草黄色、浅绿色、黑色（反相）或深灰色（反相）。
+
+选择后，当前预览随即更新。设置会自动保存，下次打开时继续使用。
+\end{minipage}\hfill%
+\begin{minipage}[c]{.39\linewidth}
+\centering
+\includegraphics[trim=1254bp 298bp 18bp 716bp,clip,width=\linewidth]{figures/settings.png}
+\captionsetup{hypcap=false}\captionof{figure}{设置面板中的阅读选项。}
+\label{fig:settings}
+\end{minipage}
+
+\subsection{用同一页比较四种阅读效果}
+把本文停在首页，保持缩放比例不变，依次选择图~\ref{fig:themes} 中的四种组合。
+先看顶部工具栏，再看标题和摘要所在的纸面。
+若只想让工具栏变暗，可选“午夜”，同时保留“原始 PDF”。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/themes.pdf}
+\caption{同一首页的四种预览效果。分图下方依次为界面配色与 PDF 背景。}
+\label{fig:themes}
+\end{figure}
+
+需要注意的是，深色反相会改变屏幕上图表和截图的颜色。
+核对图表颜色，或检查曲线、图例与图片的实际配色时，\textcolor{keyred}{应将“PDF 背景”切回“原始 PDF”}。
+这些设置\textcolor{keyred}{只改变本机阅读时的显示效果，不会写入 \LaTeX{} 源码或导出的 PDF}。
+
+\newpage
+\section{富文本编辑与修订}
+\label{sec:rich}
+\subsection{直接改写正文}
+从 PDF 切换到“富文本”，右侧会显示可以直接编辑的论文内容。
+将光标放进正文即可输入文字，也可以选中原文后直接替换。
+编辑器会标出新增和删除的内容，方便作者在写回源文件之前检查改动。
+
+试着删去下面这句话，观察页面上会留下什么标记。
+
+这句话可以直接删除。
+
+选中整句，连同句号一起按 \texttt{Backspace} 删除。
+此时仍能看见被删的原文。
+如果误删了相邻文字，可以按 \texttt{Ctrl+Z} 撤销。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/revision.png}
+\caption{富文本中的待推送修订。删除线保留原文，修订计数提示还有改动尚未写回。}
+\label{fig:revision}
+\end{figure}
+
+\subsection{一次推送多处改动}
+连续修改几处正文后，点击“推送编辑”或按 \texttt{Ctrl+S}。
+TeXPin 将这批修订写回源文件并重新编译。
+切回 PDF，检查段落衔接、标点和分页。
+如果要在刚改过的段落上添加批注，\textcolor{keyred}{应先推送修订}，使批注对应到保存后的原文。
+
+\subsection{处理格式与引用}
+工具栏上的加粗、斜体和引用按钮分别用于设置文字格式和插入文献引用。
+引用时应填写工程中实际存在的文献键。
+对行内公式或交叉引用，可点开相应片段，检查其中的命令和标签。
+
+若许多句子都挤在同一行源码里，可在处理完待推送修订后使用“TeX 梳理”。
+它会把正文整理为一句一行、段间空一行的形式，便于逐句定位。
+这一步会改写源文件的换行，审阅差异时要把换行变化和文字变化分开看。
+
+\newpage
+\section{公式的编辑与核对}
+\label{sec:math}
+在实际写作与改稿中，复杂的公式录入、符号统一和推导核查大多可以直接通过批注交给 AI 完成。
+同时，针对熟悉 \TeX{} 语法、习惯自己调整细节的作者，TeXPin 也提供了在阅读界面直接查看和修改公式源码的方案，不必频繁切回主文件查找对应行。
+
+\subsection{行内公式和独立公式}
+在富文本段落内，按 \texttt{Ctrl+M} 插入行内公式。
+需要单独排版时，点“独立公式”。
+对于已有的公式，点公式卡片上的“编辑公式”，即可在预览下方展开对应的 \LaTeX{} 源码。
+修改后可先看卡片中的数学排版，再推送到主文件。
+
+\begin{figure}[H]
+\centering
+\includegraphics[trim=314.65bp 10bp 314.65bp 216bp,clip,width=\linewidth]{figures/equation.png}
+\caption{富文本中的公式卡片。展开“编辑公式”后，可以同时核对数学符号和源码。}
+\label{fig:equation}
+\end{figure}
+
+\subsection{分式、上下标与根号}
+对一组实数 $x_1,\ldots,x_n$，其中 $n\geq 2$，算术平均值为
+\begin{equation}
+  \bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i .
+  \label{eq:mean}
+\end{equation}
+样本方差与样本标准差分别为
+\begin{equation}
+  s^2 = \frac{1}{n-1}\sum_{i=1}^{n}(x_i-\bar{x})^2 ,
+  \label{eq:variance}
+\end{equation}
+\begin{equation}
+  s = \sqrt{s^2} .
+  \label{eq:std}
+\end{equation}
+均方根和相对于算术平均值的平均绝对偏差分别为
+\begin{equation}
+  x_{\mathrm{rms}} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}x_i^2} ,
+  \label{eq:rms}
+\end{equation}
+\begin{equation}
+  D = \frac{1}{n}\sum_{i=1}^{n}\lvert x_i-\bar{x}\rvert .
+  \label{eq:mad}
+\end{equation}
+
+核对式~\eqref{eq:variance} 和式~\eqref{eq:rms} 时，注意分母分别为 $n-1$ 和 $n$。
+编辑公式时\textcolor{keyred}{保留原有的 \texttt{\string\label}}，再检查正文中的编号能否跳转到相应公式。
+
+\newpage
+\section{批注模式与集中改稿}
+\label{sec:review}
+\subsection{从选中文字到保存意见}
+读到需要修改的句子时，在 PDF 中选中原文，点“提问 / 批注”或按 \texttt{Enter}。
+在弹出的输入框中写下意见。
+按 \texttt{Shift+Enter} 可以换行，按 \texttt{Enter} 或点击向上箭头即可保存。
+页面上会出现编号，此时可以继续读下一段。
+
+\subsection{框选公式与自动弹出批注框}
+公式里的上下标、分式和根号有时很难按阅读顺序选中。
+从公式旁的空白处按住鼠标左键，拖出一个覆盖整条公式的矩形。
+在设置中勾选“框选后自动弹出 PDF 批注对话框”后，松开鼠标即可输入意见。
+自动完成的是选区定位和打开输入框，修改要求仍由作者决定。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/comment.png}
+\caption{针对式~\eqref{eq:variance} 添加批注。批注说明要核对的分母，并限定允许修改的范围。}
+\label{fig:comment}
+\end{figure}
+
+\subsection{区分立即提问和留待修改}
+如果只想弄清当前公式的含义，可以从输入框的向右箭头选择 AI 客户端，针对选区直接提问。
+这条问题\textcolor{keyred}{不会加入待处理的批注列表}。
+要在通读后统一修改，请使用向上箭头保存。
+
+\subsection{让每条意见都能单独执行}
+\label{sec:advice}
+\textcolor{keyred}{每条批注都应写清修改范围和需要保留的条件。}
+对式~\eqref{eq:variance}，只写“检查公式”并未说明作者担心什么。
+写成“核对样本方差的分母，若定义无误则保留公式，只补充符号说明”，助手就能区分核实定义和改写公式这两项任务。
+
+\newpage
+\subsection{通读全文后，一次交给 Codex}
+\label{sec:batch}
+点击“批注”打开左栏，按编号回看原文与意见。
+点击页面编号可找到相应的批注卡片，点击卡片上的文件名和行号可返回原文。
+如果一项修改涉及两处文字，分别选中两处，写清它们之间的关系。
+没有必要把两段原文复制到同一个输入框里。
+
+\begin{figure}[H]
+\centering
+\includegraphics[trim=0bp 98bp 0bp 0bp,clip,width=\linewidth]{figures/batch.png}
+\caption{同一份文档中的多条批注。左栏保留各自的原文和要求，顶部提供集中交接入口。}
+\label{fig:batch}
+\end{figure}
+
+\noindent\textbf{第一步，整理批注。}
+逐条检查选区，合并重复要求，处理相互矛盾的意见。
+如果某条批注提示位置已经变化，先重新圈选原文。
+暂时无法定位的批注会保留在列表中，不能随本批一起附上。
+
+\smallskip
+\noindent\begin{minipage}[c]{.55\linewidth}
+\noindent\textbf{第二步，附到当前对话。}
+如图~\ref{fig:ai-tools} 所示，TeXPin 目前支持 \textbf{Codex}、\textbf{Antigravity}、\textbf{Claude} 和 \textbf{Copilot} 四个 AI 工具，后续还将持续扩展与改进。
+使用前先在顶栏“自定义”中勾选客户端，并可按需设置行号导入快捷键。
+以 Codex 为例，在扩展中打开对话\cite{codex}，回到 TeXPin 点击“附到对话框”并选择该客户端，即可附上源码选区并复制批注，在输入框按 \texttt{Ctrl+V} 粘贴核对后发送。
+\end{minipage}\hfill%
+\begin{minipage}[c]{.41\linewidth}
+\centering
+\includegraphics[trim=1434bp 184.5bp 67.5bp 505.5bp,clip,width=\linewidth]{figures/ai-tools.png}
+\captionsetup{hypcap=false}\captionof{figure}{目前支持的四个 AI 客户端。}
+\label{fig:ai-tools}
+\end{minipage}
+
+\smallskip
+
+\noindent\textbf{第三步，核对处理结果。}
+Codex 按意见编辑源文件，TeXPin 负责显示重新编译后的页面。
+对文字修改，检查原有的限制条件是否保留。
+对公式修改，核对符号、单位、编号和文中的引用。
+逐项确认每条意见是已采纳、已说明理由，还是仍需处理。
+
+\subsection{归档与未处理批注}
+集中交接时，TeXPin 会在批注末尾附上归档要求。
+AI 按要求记录本批改动并写入完成回执后，\textcolor{keyred}{TeXPin 会自动刷新 PDF，并清理已有回执且此后未再编辑的批注}。
+新增、改写过或尚未处理的意见会保留。
+如需复查，可在主文件旁的 \texttt{TeXPin} 目录中查看 \texttt{history-001.md} 等历史文件，核对修改前后的源码差异。
+
+\newpage
+\section{左右对照与复核}
+\label{sec:compare}
+\subsection{让两栏停在不同的章节}
+点击“左侧对照”，在同一窗口打开本文的两份视图。
+在左栏页码框输入 \pageref{eq:variance}，按 \texttt{Enter}，滚动到式~\eqref{eq:variance}。
+再将鼠标移到右栏，通过章节目录跳到第~\ref{sec:advice} 节。
+此时左侧保留样本方差的定义，右侧显示对分母的核查要求。
+
+\begin{figure}[H]
+\centering
+\includegraphics[trim=0bp 18bp 0bp 0bp,clip,width=\linewidth]{figures/compare.png}
+\caption{左栏第 \pageref{eq:variance} 页显示公式，右栏第 \pageref{sec:advice} 页显示批注写法。两栏的页码和缩放比例各自独立。}
+\label{fig:compare}
+\end{figure}
+
+\textcolor{keyred}{左栏只读}，单击栏顶的百分比可在 100\% 和 120\% 之间切换。
+在右栏按住 \texttt{Ctrl} 滚动滚轮，左栏的公式仍保持原来的大小。
+拖动中间的分隔线可调整栏宽。
+更换“PDF 背景”会同时改变两栏的纸面颜色。
+
+若要让两栏回到同一处，用鼠标左键双击任一栏的正文，另一栏会将对应内容移到视野中央。
+两栏共用批注列表，从左栏选中的原文也可加入本轮审阅。
+
+\subsection{左侧看排版，右侧改文字}
+保留左侧对照，将右侧切换为“富文本”。
+左栏显示最近一次成功编译的页面，右栏显示正文和待推送的修订。
+点击“绑定左栏翻页”可以让两边联动。
+遇到图表浮动或段落跨页时，可双击对应段落，重新对齐阅读位置。
+
+\subsection{区分页面对照与版本比较}
+刷新 PDF 后，两栏都会载入最新的编译结果，并尽量保留各自的阅读位置。
+因此，双 PDF 适合比较同一稿件中的不同章节。
+若要回答“这次究竟改了哪几个字”，应打开修改历史查看差异。
+若要判断公式是否越过页边，或者图注是否与图片分离，则应回到编译后的 PDF。
+
+\begin{table}[H]
+\centering
+\caption{不同视图中的复核方法}
+\small
+\renewcommand{\arraystretch}{1.24}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+复核目标 & 建议操作 \\
+\midrule
+检查跨页引用 & 左侧停在定义处，右侧翻到使用该定义的段落。\\
+检查待提交修订 & 左侧保留编译稿，右侧在富文本中逐句核对增删。\\
+追溯 AI 的改动 & 查看已归档的源码差异，再检查 PDF 中的对应位置。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+\section{安装与首次使用}
+\label{sec:install}
+\subsection{准备本地环境}
+本文对应 TeXPin 0.8.12，适用于 Windows x64 上的桌面版 VS Code。
+请在本机打开工程，使用 VS Code 1.116 或更高的 1.x 版本、Python 3.10 或更高版本，以及带有 SyncTeX 的 \TeX{} 发行版。
+本文采用 XeLaTeX 编译，需要安装 \texttt{ctex} 和 \texttt{elsarticle} 等宏包。
+完整安装 TeX Live 通常可以满足这些要求。
+
+\subsection{从安装包加载扩展}
+解压 \texttt{TeXPin-0.8.12-Windows-x64.zip}。
+在 VS Code 中按 \texttt{Ctrl+Shift+P}，搜索“从 VSIX 安装”\cite{vsix}，选择解压后的 \texttt{texpin-0.8.12-win32-x64.vsix}。
+安装结束后运行 \texttt{Developer: Reload Window}，重新加载当前窗口。
+
+\subsection{打开本文并检查功能}
+\textcolor{keyred}{保留 \texttt{main.tex} 与 \texttt{figures} 文件夹的相对位置。}
+用 VS Code 打开它们所在的文件夹，确认工程来源可信后，按第~\ref{sec:preview} 节打开主文件的 TeXPin 预览。
+依次检查中文和插图能否显示、双击鼠标右键能否定位源码、切换到富文本后能否展开式~\eqref{eq:mean}。
+
+本地预览、编辑和批注可以独立使用。
+需要 AI 协助改稿时，再安装并登录相应的 VS Code 扩展。
+如果只能看到普通 PDF 阅读器，回到 \texttt{main.tex} 选择 TeXPin 预览。
+如果提示找不到 Python，在 VS Code 设置中将 \texttt{latexPdfWorkbench.pythonPath} 指向本机的 \texttt{python.exe}。
+
+\section{结论与展望}
+TeXPin 让作者可以像审稿人一样通读自己的论文。
+措辞明确的地方可以直接修改，涉及多处正文、公式和引用的问题可以先批注，再一次性交给 AI 处理。
+作者则依据源码差异和更新后的 PDF，判断每条意见是否落实、原有的论证是否仍然成立。
+
+今后，我们将继续改进 AI 工具的接入与交互方式以支持更多客户端，并希望把每条批注与修改前后的原文并排展示，方便作者逐条复核。
+也邀请大家当一次审稿人。
+读到讲解不清的地方，或遇到不顺手的操作，欢迎直接在这份教程上圈出原文，写下改进建议。
+
+\small
+\begin{thebibliography}{9}
+\bibitem{word}
+Microsoft. \href{https://support.microsoft.com/zh-cn/word/copilot/rewrite-text-with-copilot-in-word}{在 Word 中使用 Copilot 重写文本}. Microsoft 支持.
+\bibitem{overleaf}
+Overleaf. \href{https://docs.overleaf.com/collaborating/commenting}{Commenting}. Overleaf Documentation.
+\bibitem{workshop}
+James Yu et al. \href{https://github.com/James-Yu/LaTeX-Workshop/wiki/View}{Viewing \& SyncTeX}. LaTeX Workshop Wiki.
+\bibitem{texpin}
+TeXPin. \href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/USAGE.md}{使用与论文修改历史}. VS Code 扩展 0.8.12.
+\bibitem{elsarticle}
+Elsevier. \href{https://ctan.org/pkg/elsarticle}{elsarticle: Class for articles for submission to Elsevier journals}. CTAN.
+\bibitem{codex}
+OpenAI. \href{https://developers.openai.com/codex/ide/}{Codex IDE extension}. Codex Documentation.
+\bibitem{vsix}
+Microsoft. \href{https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_install-from-a-vsix}{Install from a VSIX}. Visual Studio Code Documentation.
+\end{thebibliography}
+\end{document}
