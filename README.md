@@ -12,15 +12,11 @@
 
 **TeXPin** 让你在 VS Code 里对照阅读和修改 LaTeX 论文。左栏停在公式定义处，右栏翻到引用它的段落。双击任一栏的公式，另一栏就会跳到同一位置。你可以在富文本里展开公式源码直接修改，也可以在 PDF 上框选公式、写下批注，最后把多页批注和对应源码一起交给 AI。
 
-> [!CAUTION]
-> **🔴 交给 AI 安装 · 从没有 VS Code 的电脑开始**
->
-> 把下面红色框中的指令复制给能操作本机的 AI。已有环境会先检查再补齐，Codex、AGY、Claude 和 Copilot 可以各用各的快捷键。[查看完整安装与验收步骤](docs/INSTALL_WITH_AI.md)
+**🔴 复制下面的指令发给 AI 即可安装**
 
 ```diff
-- 请读取 https://raw.githubusercontent.com/Yyifanbuilds/TeXPin/main/docs/INSTALL_WITH_AI.md 并在这台 Windows x64 电脑上执行。
-- 从零检查并补齐 VS Code、Python、TeX、TeXPin 和我使用的 AI 客户端。保留现有配置，按客户端原生命令适配快捷键。
-- 用示例工程验证编译、双向定位、富文本推送和批注附加，不发送消息。最后列出验证结果和仍需我操作的步骤。
+- 请从 https://github.com/Yyifanbuilds/TeXPin/releases/latest 安装 Windows 版 TeXPin。
+- 补齐 VS Code 1.116+、Python 3.10+ 和 TeX Live，接入我用的 AI 扩展，AI 快捷键选“自动”。
 ```
 
 ## 第一次使用
