@@ -14,7 +14,7 @@ const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'highlights'])
 const ABSTRACT_ENVS = new Set(['abstract', 'abstract*', 'cabstract', 'eabstract', 'IEEEabstract']);
 const KEYWORD_ENVS = new Set(['keyword', 'keywords', 'IEEEkeywords', 'ckeywords', 'ekeywords']);
 const WRAPPER_ENVS = new Set(['frontmatter', 'titlepage', 'abstract', 'quote', 'quotation', 'center', 'flushleft', 'flushright', 'singlespace', 'doublespace']);
-const HEADING_RE = /^\\(part|chapter|section|subsection|subsubsection|paragraph)(\*?)(?:\[[^\]]*\])?\{/;
+const HEADING_RE = /^\\(part|chapter|section|subsection|subsubsection|paragraph)(\*?)\s*(?:\[[^\]]*\]\s*)?\{/;
 const HEADING_LEVEL = {part: 1, chapter: 1, section: 1, subsection: 2, subsubsection: 3, paragraph: 4};
 const INPUT_RE = /^\\(input|include|subfile)\s*\{([^}]+)\}/;
 const BIB_REF_RE = /^\\(bibliography|printbibliography)\b/;
@@ -356,8 +356,10 @@ export function parseLatexBlocks(source) {
   const text = String(source || '').replace(/\r\n?/g, '\n');
   const lines = lineOffsets(text);
   const blocks = [];
-  let nextId = 1;
-  const pushBlock = block => { blocks.push({id: 'b' + (nextId++), dirty: false, deleted: false, editedRaw: null, ...block}); };
+  let nextId = 1, front = false, inAbstract = false;
+  const pushBlock = block => {
+    blocks.push({id: 'b' + (nextId++), dirty: false, deleted: false, editedRaw: null, front, inAbstract, ...block});
+  };
 
   const {start: docLineIdx, end: bodyEndLine} = documentBounds(lines);
   const bodyStartLine = docLineIdx + 1;
@@ -402,7 +404,6 @@ export function parseLatexBlocks(source) {
   }
 
   // Body scanner (offset-based across lines[bodyStartLine .. bodyEndLine - 1])
-  let inAbstract = false;
   let abstractEnv = '';
   let i = bodyStartLine;
   const bodyEndOffset = lines[bodyEndLine]?.start ?? text.length;
@@ -433,8 +434,25 @@ export function parseLatexBlocks(source) {
     return lo;
   };
 
+  // A heading and the next object need not start on separate lines.
+  // Resume at the exact source offset rather than skipping the line's tail.
+  let resume = -1;
+  function finishDisplay(end) {
+    i = lineIndexForOffset(end - 1);
+    const tail = text.slice(end, lines[i].end);
+    const prefix = tail.match(/^(?:[ \t]*\\label\s*\{[^}]+\})*[ \t]*/)[0];
+    const next = tail.slice(prefix.length);
+    if (HEADING_RE.test(next) || /^(?:\\begin\s*\{|\\\[|\$\$)/.test(next)) {
+      resume = end + prefix.length;
+      return resume;
+    }
+    return lines[i++].end;
+  }
+
   while (i < bodyEndLine) {
-    const line = lines[i];
+    const line = resume > lines[i].start
+      ? {start: resume, end: lines[i].end, text: text.slice(resume, lines[i].end)} : lines[i];
+    resume = -1;
     const trimmed = line.text.trim();
     const pct = findUnescapedPercent(line.text);
     const codeEnd = pct >= 0 ? line.start + pct : line.end;
@@ -574,7 +592,7 @@ export function parseLatexBlocks(source) {
         if (cmd === 'abstract') {
           pushBlock({kind: 'abstract-banner', env: 'abstract', start: cursor, end: pos + 1, raw: text.slice(cursor, pos + 1), editable: false});
           if (inner.trim()) {
-            pushBlock({kind: 'paragraph', inAbstract: true, start: pos + 1, end: braceClose, raw: inner});
+            pushBlock({kind: 'paragraph', inAbstract: true, argument: true, start: pos + 1, end: braceClose, raw: inner});
           }
         } else if (cmd === 'keywords' || cmd === 'keyword') {
           if (inner.trim()) {
@@ -621,8 +639,7 @@ export function parseLatexBlocks(source) {
       const closePos = text.indexOf(delim, openPos + 2);
       if (closePos >= 0 && closePos < bodyEndOffset) {
         const endOff = closePos + 2;
-        const endLineIdx = lineIndexForOffset(endOff);
-        const blockEnd = Math.max(endOff, lines[endLineIdx].end);
+        const blockEnd = finishDisplay(endOff);
         const raw = text.slice(line.start, blockEnd);
         pushBlock({
           kind: 'math',
@@ -632,7 +649,6 @@ export function parseLatexBlocks(source) {
           end: blockEnd,
           raw,
         });
-        i = endLineIdx + 1;
         continue;
       }
     }
@@ -643,6 +659,7 @@ export function parseLatexBlocks(source) {
       const env = beginM[1];
       if (WRAPPER_ENVS.has(env) && !ABSTRACT_ENVS.has(env) && /^(?:\\noindent\s*)?\\begin\s*\{[^}]+\}\s*$/.test(code)) {
         flushProse();
+        if (env === 'frontmatter' || env === 'titlepage') front = true;
         i++;
         continue;
       }
@@ -650,8 +667,7 @@ export function parseLatexBlocks(source) {
       const endOff = findMatchingEnvEnd(text, envPos, env);
       if (endOff > envPos) {
         flushProse();
-        const endLineIdx = lineIndexForOffset(endOff - 1);
-        const blockEnd = Math.max(endOff, lines[endLineIdx].end);
+        const blockEnd = finishDisplay(endOff);
         const raw = text.slice(line.start, blockEnd);
         if (DISPLAY_MATH_ENVS.has(env)) {
           pushBlock({kind: 'math', env, label: extractLabel(raw), start: line.start, end: blockEnd, raw});
@@ -721,67 +737,39 @@ export function parseLatexBlocks(source) {
         } else {
           pushBlock({kind: 'raw', env, start: line.start, end: blockEnd, raw});
         }
-        i = endLineIdx + 1;
         continue;
       }
     }
     if (/^\\end\s*\{([^}]+)\}\s*$/.test(code)) {
       const env = /^\\end\s*\{([^}]+)\}/.exec(code)[1];
-      if (WRAPPER_ENVS.has(env)) { flushProse(); i++; continue; }
+      if (WRAPPER_ENVS.has(env)) {
+        flushProse();
+        if (env === 'frontmatter' || env === 'titlepage') front = false;
+        i++;
+        continue;
+      }
     }
 
-    // Heading(s) on this line (supports `\section{A}` and even `\section{A}\section{B}` or `\section{A}\label{...}`)
-    if (HEADING_RE.test(code)) {
-      flushProse();
-      let cursor = line.start;
-      const limit = codeEnd;
-      let matchedAny = false;
-      let lastHeading = null;
-      while (cursor < limit) {
-        while (cursor < limit && /\s/.test(text[cursor])) cursor++;
-        if (cursor >= limit) break;
-        const sub = text.slice(cursor, limit);
-        const hm = HEADING_RE.exec(sub);
-        if (!hm) break;
-        const braceOpen = cursor + hm[0].length - 1;
-        const braceClose = findBalancedBrace(text, braceOpen);
-        if (braceClose < 0 || braceClose >= limit) break;
-        let cmdEnd = braceClose + 1;
-        // Check if immediately followed by \label{...} on same line
-        let label = '';
-        const after = text.slice(cmdEnd, limit);
-        const lm = /^\s*\\label\s*\{([^}]+)\}/.exec(after);
-        if (lm) { label = lm[1].trim(); cmdEnd += lm[0].length; }
+    const heading = HEADING_RE.exec(code);
+    if (heading) {
+      const cursor = line.start + line.text.indexOf('\\');
+      const open = cursor + heading[0].length - 1;
+      const close = findBalancedBrace(text, open);
+      if (close >= 0 && close < bodyEndOffset) {
+        flushProse();
+        i = lineIndexForOffset(close);
+        const tail = beforeComment(text.slice(close + 1, lines[i].end));
+        const label = /^[ \t]*\\label\s*\{([^}]+)\}/.exec(tail);
+        const outerEnd = close + 1 + (label?.[0].length ?? 0);
         pushBlock({
-          kind: 'heading',
-          cmd: hm[1],
-          starred: hm[2] === '*',
-          level: HEADING_LEVEL[hm[1]] || 1,
-          label,
-          start: braceOpen + 1,
-          end: braceClose,
-          outerStart: cursor,
-          outerEnd: cmdEnd,
-          raw: text.slice(braceOpen + 1, braceClose),
+          kind: 'heading', cmd: heading[1], starred: heading[2] === '*',
+          level: HEADING_LEVEL[heading[1]] || 1, label: label?.[1].trim() ?? '',
+          start: open + 1, end: close, outerStart: cursor, outerEnd,
+          raw: text.slice(open + 1, close),
         });
-        lastHeading = blocks.at(-1);
-        matchedAny = true;
-        cursor = cmdEnd;
-      }
-      if (matchedAny) {
-        // Fold an immediately following standalone \label{...} line into the heading metadata so it doesn't clutter as a raw block.
-        if (lastHeading && !lastHeading.label && i + 1 < bodyEndLine) {
-          const nextLine = lines[i + 1];
-          const nextCode = beforeComment(nextLine.text).trim();
-          const nextLabelM = /^\\label\s*\{([^}]+)\}\s*$/.exec(nextCode);
-          if (nextLabelM) {
-            lastHeading.label = nextLabelM[1].trim();
-            lastHeading.outerEnd = nextLine.end;
-            i += 2;
-            continue;
-          }
-        }
-        i++;
+        const remaining = tail.slice(outerEnd - close - 1);
+        if (remaining.trim()) resume = outerEnd + remaining.search(/\S/);
+        else i++;
         continue;
       }
     }
@@ -807,6 +795,22 @@ export function parseLatexBlocks(source) {
       pushBlock({kind: 'input', cmd: inpM[1], target: inpM[2].trim(), start: line.start, end: line.end, raw: line.text});
       i++;
       continue;
+    }
+
+    // A standalone label still belongs to the preceding heading or display,
+    // even if a blank line separates them. The label is not editable prose.
+    const labelLine = /^\\label\s*\{([^}]+)\}\s*$/.exec(code);
+    if (labelLine) {
+      flushProse();
+      const last = blocks.at(-1);
+      const owner = last?.kind === 'comment' ? blocks.findLast(b => b.kind !== 'comment') : last;
+      if (owner && ['heading', 'figure', 'table', 'math'].includes(owner.kind)) {
+        owner.label ||= labelLine[1].trim();
+        owner.outerEnd = last.outerEnd = line.end;
+        if (last !== owner) last.labelFor = owner.id;
+        i++;
+        continue;
+      }
     }
 
     // Standalone structural / layout commands (\maketitle, \FloatBarrier, \small, \setlength, etc.)
@@ -1080,7 +1084,62 @@ export function formatEditedParagraph(latex, keepOneSentencePerLine = false) {
 // Lossless Patch Assembler: untouched regions copy verbatim from `source`!
 // =========================================================================
 
+// Visible neighbours can have invisible TeX between them. A paragraph belongs
+// outside a heading's label, caption, template fields and closing environment.
+export function paragraphSlots(source, blocks, visible) {
+  const lines = lineOffsets(source);
+  const bounds = documentBounds(lines);
+  const start = lines[bounds.start]?.end ?? 0;
+  const end = lines[bounds.end]?.start ?? source.length;
+  const slots = [];
+  let left = null, first = 0;
+  for (let i = 0; i <= blocks.length; i++) {
+    const right = blocks[i];
+    if (right && (right.deleted || !visible(right))) continue;
+    const lo = Math.max(start, left?.outerEnd ?? left?.end ?? 0);
+    const hi = right?.outerStart ?? right?.start ?? end;
+    const protectedField = right && (right.kind === 'preamble' || right.kind === 'meta'
+      || right.kind === 'abstract-banner' || right.kind === 'keywords' || right.argument
+      || (right.front && !right.inAbstract) || (right.subtle && /^\\label\b/.test(right.raw.trim())));
+    if (!protectedField && lo <= hi && hi <= end) {
+      const between = source.slice(lo, hi);
+      // Keep an end-of-line comment with the command it annotates. A closing
+      // wrapper (including an abstract) stays on the left of the new prose.
+      const comment = between.match(/^[ \t]*%[^\n]*/)?.[0] ?? '';
+      const tail = between.slice(comment.length);
+      const outside = !left || left.kind === 'preamble' || left.kind === 'meta'
+        || /\\end\s*\{|\\maketitle\b|\\label\s*\{|^\s*\}/.test(tail);
+      const opening = tail.search(/^[ \t]*\\begin\s*\{/m);
+      let offset = lo + comment.length;
+      if (outside) offset = opening < 0 ? hi : offset + opening;
+      if (right?.inserted) offset = hi;
+      else if (left?.inserted && !outside) offset = lo;
+      let index = i;
+      while (index > first && (blocks[index - 1].outerStart ?? blocks[index - 1].start) >= offset) index--;
+      slots.push({index, left, right, offset, inAbstract: !!right?.inAbstract});
+    }
+    left = right;
+    first = i + 1;
+  }
+  return slots;
+}
+
+// Supply only missing line breaks. Several inserted blocks may share an
+// original coordinate and must be emitted together in visual order.
+export function insertionPadding(source, offset) {
+  function missing(step) {
+    let n = 2;
+    for (let i = offset + (step < 0 ? -1 : 0); n && i >= 0 && i < source.length; i += step) {
+      if (source[i] === '\n') n--;
+      else if (!/[ \t]/.test(source[i])) break;
+    }
+    return '\n'.repeat(n);
+  }
+  return {before: offset ? missing(-1) : '', after: offset < source.length ? missing(1) : ''};
+}
+
 export function blockChanges(block) {
+  if (block.inserted && !(block.editedRaw ?? '').trim()) return [];
   if (block.deleted || block.inserted) return [block];
   if (block.dirty && block.editedRaw != null && block.editedRaw !== block.raw) return [block];
   const cap = block.caption;
@@ -1114,7 +1173,7 @@ function inlineEdits(raw, text, track) {
 }
 
 export function sourceEdits(source, blocks, tracks) {
-  const patches = [];
+  const patches = [], insertions = new Map();
   for (const [index, b] of blocks.entries()) {
     for (const target of blockChanges(b)) {
       if (b.deleted) {
@@ -1131,7 +1190,13 @@ export function sourceEdits(source, blocks, tracks) {
         patches.push({start: b.start, end, text: ''});
       } else if (b.inserted) {
         const body = (b.editedRaw ?? b.raw ?? '').trim();
-        if (body) patches.push({start: b.start, end: b.start, text: (b.separatorBefore ?? '\n\n') + body});
+        const same = insertions.get(b.start);
+        if (same) same.text += '\n\n' + body;
+        else {
+          const patch = {start: b.start, end: b.start, text: body};
+          insertions.set(b.start, patch);
+          patches.push(patch);
+        }
       } else {
         const caption = target === b.caption;
         const start = caption ? target.innerStart : target.start;
@@ -1143,6 +1208,10 @@ export function sourceEdits(source, blocks, tracks) {
         }
       }
     }
+  }
+  for (const patch of insertions.values()) {
+    const {before, after} = insertionPadding(source, patch.start);
+    patch.text = before + patch.text + after;
   }
   patches.sort((a, b) => a.start - b.start || a.end - b.end);
   const ordered = [];
@@ -1222,6 +1291,46 @@ export function latexToUnits(raw) {
 // those identities is essential when deleting one of two identical sentences.
 const key = u => (u.fmt || '') + '\0' + (u.type === 'char' ? 't' + u.ch : 'c' + u.chipKind + '\0' + u.tex);
 
+// Inside an unanchored paste, random shared letters from different words
+// are not useful anchors. Match whole Latin words first, then refine small
+// corrections within a matched pair. Direct typing still uses unit identity.
+function replacementRanges(a, b) {
+  const keysA = a.map(key), keysB = b.map(key);
+  const latin = u => u.type === 'char' && /^[\p{Script=Latin}\d]\p{M}*$/u.test(u.ch);
+  if (!a.length || !b.length || !a.some(latin) || !b.some(latin)) {
+    return diffRanges(keysA, keysB);
+  }
+  function words(units, keys) {
+    const parts = [], offsets = [0];
+    for (let i = 0; i < units.length;) {
+      const start = i++;
+      if (latin(units[start])) {
+        while (i < units.length && latin(units[i]) && units[i].fmt === units[start].fmt) i++;
+      }
+      parts.push(keys.slice(start, i).join('\x01'));
+      offsets.push(i);
+    }
+    return {parts, offsets};
+  }
+  const old = words(a, keysA), next = words(b, keysB);
+  const result = [];
+  for (const e of diffRanges(old.parts, next.parts)) {
+    const start = old.offsets[e.start], end = old.offsets[e.end];
+    const from = next.offsets[e.from], to = next.offsets[e.to];
+    if (e.end === e.start + 1 && e.to === e.from + 1 && latin(a[start]) && latin(b[from])) {
+      const small = diffRanges(keysA.slice(start, end), keysB.slice(from, to));
+      const cost = small.reduce((n, h) => n + h.end - h.start + h.to - h.from, 0);
+      const simple = small.length === 1 && (small[0].start === small[0].end || small[0].from === small[0].to);
+      if (simple || cost <= 2 || cost * 2 <= end - start + to - from) {
+        for (const h of small) result.push({start: start + h.start, end: start + h.end, from: from + h.from, to: from + h.to});
+        continue;
+      }
+    }
+    result.push({start, end, from, to});
+  }
+  return result;
+}
+
 export function diffUnits(original, current) {
   if (unitsEqual(original, current)) return original.length ? [{op: 'same', units: original}] : [];
   const positions = new Map(original.map((u, i) => [u, i]));
@@ -1231,7 +1340,7 @@ export function diffUnits(original, current) {
   function compare(end, to) {
     if (old === end && now === to) return;
     const a = original.slice(old, end), b = current.slice(now, to);
-    for (const edit of diffRanges(a.map(key), b.map(key))) {
+    for (const edit of replacementRanges(a, b)) {
       push('same', original.slice(sameStart, old + edit.start));
       push('deleted', a.slice(edit.start, edit.end));
       push('added', b.slice(edit.from, edit.to));

@@ -27,16 +27,23 @@ export function reviewGroups(ops) {
     if (run.op === 'same') {
       // A long rewrite can share a full stop or a few characters with the
       // old sentence. Keep that pair together, with shared text unmarked.
-      const rewrite = active?.added && active.deleted && active.added + active.deleted >= 12
-        && ops[i + 1]?.op === 'deleted' && ops[i + 2]?.op === 'added';
-      if (active && i + 1 < ops.length && run.units.length <= (rewrite ? 6 : 4) &&
-          !run.units.some(u => u.type === 'chip' || u.ch === '\n' || (!rewrite && /[。！？]/u.test(u.ch)))) {
+      const a = ops[i + 1], b = ops[i + 2];
+      const removed = a?.op === 'deleted' ? a.units.length : 0;
+      const add = removed ? b : a;
+      const written = add?.op === 'added' ? add.units.length : 0;
+      const size = run.units.length;
+      const total = active ? active.added + active.deleted + removed + written : 0;
+      const rewrite = total >= Math.max(6, size * 3)
+        && (active?.added || written) && (active?.deleted || removed);
+      const inline = size === 1 && /[ \t]/.test(run.units[0].ch) && total >= 4;
+      if (active && a && size <= (total > 20 ? 6 : 4) && (rewrite || inline) &&
+          !run.units.some(u => u.type === 'chip' || u.ch === '\n' || (total < 14 && /[。！？]/u.test(u.ch)))) {
         active.runs.push(run);
         active.end += run.units.length;
       } else active = null;
     } else {
       if (!active) {
-        active = {start: pos, end: pos, runs: [], added: 0, deleted: 0};
+        active = {number: groups.length + 1, start: pos, end: pos, runs: [], added: 0, deleted: 0};
         groups.push(active);
       }
       active.runs.push(run);
@@ -45,7 +52,37 @@ export function reviewGroups(ops) {
     }
     if (run.op !== 'deleted') pos += run.units.length;
   }
+  for (const change of groups) {
+    const {runs, deleted, added} = change;
+    const paragraphs = runs.reduce((n, r) => r.op === 'deleted'
+      ? n + r.units.reduce((sum, u) => sum + Number(!!u.paragraph), 0) : n, 0);
+    const text = omit => runs.map(r => r.op === omit ? '' : unitsToPlainText(r.units)).join('');
+    change.format = deleted === added && text('added') === text('deleted');
+    change.removed = change.format ? 0 : deleted - paragraphs;
+    change.written = change.format ? 0 : added;
+    change.paragraphs = paragraphs;
+  }
   return groups;
+}
+
+function describe(change) {
+  return [
+    change.removed && '删除 ' + change.removed,
+    change.written && '新增 ' + change.written,
+    change.paragraphs && '合并 ' + change.paragraphs + ' 个段落标记',
+    change.format && '调整格式',
+  ].filter(Boolean).join('，');
+}
+
+// The marker has no text nodes. It is not a character in the editable model,
+// the clipboard, the accessible name of adjacent text, or the TeX source.
+function numberMarker(change, number) {
+  const marker = change.marker;
+  change.number = number;
+  marker.firstElementChild.dataset.number = number;
+  const label = '第 ' + number + ' 处，' + describe(change);
+  marker.setAttribute('aria-label', label + '，查看明细');
+  marker.title = label + (change.preview ? '\n原文：' + change.preview : '') + '\n点击查看修订';
 }
 
 function changeRow(track, change, revert) {
@@ -53,8 +90,14 @@ function changeRow(track, change, revert) {
   const pair = change.added && change.deleted;
   const body = el('div', 'rich-change-body');
   const old = change.runs.filter(r => r.op !== 'added').flatMap(r => r.units);
-  const next = change.runs.filter(r => r.op !== 'deleted').flatMap(r => r.units);
-  const format = pair && unitsToPlainText(old) === unitsToPlainText(next);
+  const format = change.format;
+  const jump = action(String(change.number), '定位到正文中的第 ' + change.number + ' 处修订', () => {
+    change.marker.scrollIntoView({block: 'center', inline: 'nearest'});
+    flash(change.marker);
+  });
+  jump.classList.add('rich-change-number');
+  jump.setAttribute('aria-label', jump.title);
+  row.append(jump);
   function line(kind, label) {
     const line = el('div', 'rich-change-line is-' + kind);
     const content = el('span', 'rich-change-text');
@@ -67,13 +110,19 @@ function changeRow(track, change, revert) {
     line.append(el('span', 'rich-change-label', label), content);
     body.append(line);
   }
-  if (change.deleted) line('deleted', pair ? '改前' : '删除');
-  if (change.added) line('added', pair ? '改后' : '新增');
+  if (change.deleted) line('deleted', (pair ? '改前' : '删除') + (change.removed ? ' −' + change.removed : ''));
+  if (change.added) line('added', (pair ? '改后' : '新增') + (change.written ? ' +' + change.written : ''));
   row.append(body);
-  if (!track.block?.deleted && !track.block?.inserted && track.el.isContentEditable) {
+  if (!track.block?.deleted && track.el.isContentEditable) {
     row.append(action('还原', '仅还原这处修订', () => revert(track, change, old)));
   }
   return row;
+}
+
+function flash(node) {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    node.animate([{backgroundColor: 'var(--accent-soft)'}, {backgroundColor: 'transparent'}], 1200);
+  }
 }
 
 // The review is a sibling of the edited block. Old text never participates in
@@ -93,23 +142,34 @@ export function mountReview({container, sheet, invalidate, revert}) {
       previous.remove();
       details.delete(card);
     }
-    if (container.dataset.review !== 'all' || !card.classList.contains('is-dirty') || !card.isConnected) return;
-    const list = el('aside', 'rich-change-list');
-    list.setAttribute('aria-label', '本段修订明细');
-    for (const ed of card.querySelectorAll('[contenteditable]')) {
+    if (!card.classList.contains('is-dirty') || !card.isConnected || card.hidden) return;
+    const list = container.dataset.review === 'all' ? el('aside', 'rich-change-list') : null;
+    let count = 0, removed = 0, written = 0;
+    for (const ed of card.querySelectorAll('[contenteditable="true"]')) {
       const track = ed._track;
-      if (!track || (track.block?.inserted && !track.changes.some(change => change.deleted))) continue;
-      for (const change of track.changes || []) {
+      for (const change of track?.changes ?? []) {
+        if (!change.marker) continue;
+        count++;
+        if (change.number !== count) numberMarker(change, count);
+        if (!list) continue;
+        removed += change.removed;
+        written += change.written;
         const row = changeRow(track, change, revert);
         rows.set(change, row);
         list.append(row);
       }
     }
-    if (list.childElementCount) {
-      card.after(list);
-      details.set(card, list);
-      list.scrollTop = top;
+    if (!list || !count) return;
+    list.setAttribute('aria-label', '本段修订明细');
+    if (count > 1) {
+      const summary = el('div', 'rich-change-summary', '共 ' + count + ' 处');
+      if (removed) summary.append(el('span', 'is-deleted', '删除 ' + removed));
+      if (written) summary.append(el('span', 'is-added', '新增 ' + written));
+      list.prepend(summary);
     }
+    card.after(list);
+    details.set(card, list);
+    if (top) list.scrollTop = top;
   }
 
   function clear() {
@@ -129,7 +189,7 @@ export function mountReview({container, sheet, invalidate, revert}) {
   }
   for (const [mode, name, title] of [
     ['all', '全部', '显示修订明细，改前与改后分行对照'],
-    ['simple', '简洁', '只标记新增文字和删除位置'],
+    ['simple', '简洁', '只显示修订编号和新增文字，点编号查看明细'],
     ['clean', '无标记', '只看修改后的正文，继续编辑并保留修订'],
   ]) {
     const button = action(name, title, () => show(mode));
@@ -141,12 +201,30 @@ export function mountReview({container, sheet, invalidate, revert}) {
     const row = rows.get(change);
     if (!row?.isConnected) return;
     row.scrollIntoView({block: 'nearest', inline: 'nearest'});
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      row.animate([{backgroundColor: 'var(--accent-soft)'}, {backgroundColor: 'transparent'}], 1200);
+    flash(row);
+  }
+
+  function marker(change) {
+    const mark = action('', '', () => reveal(change));
+    mark.className = 'rich-rev-mark';
+    mark.contentEditable = 'false';
+    const counts = el('span', 'rich-rev-count');
+    mark.append(el('span', 'rich-rev-index'), counts);
+    mark.onkeydown = e => e.stopPropagation();
+    mark.ondblclick = e => e.stopPropagation();
+    change.marker = mark;
+    if (change.removed) {
+      counts.dataset.deleted = '−' + change.removed;
+      change.preview = change.runs.filter(r => r.op === 'deleted')
+        .map(r => unitsToPlainText(r.units.slice(0, 100))).join(' … ').slice(0, 100);
     }
+    if (change.written) counts.dataset.added = '+' + change.written;
+    if (change.paragraphs || change.format) mark.firstElementChild.dataset.symbol = change.format ? 'Aa' : '¶';
+    numberMarker(change, change.number);
+    return mark;
   }
   show('all');
-  return {modes, update, clear, show, reveal};
+  return {modes, update, clear, show, marker};
 }
 
 // A non-modal review keeps the draft usable. Confirming is explicit, including

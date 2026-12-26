@@ -170,8 +170,7 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
   background: var(--rev-color);
 }
 
-/* Only live text occupies the writing line. The tiny red notch has no
-   advance width, even when the selection removed several pages of text. */
+/* Inline markers take their own space on the line and never cover nearby text. */
 .rich-rev-ins {
   color: var(--add-ink);
   background: var(--add-bg);
@@ -181,27 +180,52 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
   text-underline-offset: .2em;
   text-decoration-skip-ink: auto;
 }
-.rich-cut {
-  position: relative;
+.rich-rev-mark {
+  display: inline-block;
+  vertical-align: .22em;
+  margin: 0 .18em;
+  padding: 0 .34em 0 0;
+  border: 0;
+  border-radius: 1em;
+  font: 650 clamp(11px, .72em, 14px)/1.45 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--accent-ink);
+  background: var(--surface-2);
   user-select: none;
   cursor: pointer;
+  white-space: nowrap;
+  text-indent: 0;
 }
-.rich-cut::before {
-  content: '';
-  position: absolute;
-  top: -.39em;
-  left: -.26em;
-  border: .26em solid transparent;
-  border-top: .36em solid var(--rev-color);
+.rich-rev-index {
+  display: inline-block;
+  min-width: 1.45em;
+  padding: 0 .28em;
+  border-radius: 1em;
+  text-align: center;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+  pointer-events: none;
 }
-.rich-cut::after {
-  content: '';
-  position: absolute;
-  top: -.65em;
-  left: -.38em;
-  width: .76em;
-  height: .66em;
+.rich-rev-index::before { content: attr(data-number); }
+.rich-rev-index[data-symbol]::after { content: ' ' attr(data-symbol); }
+.rich-rev-count { pointer-events: none; }
+.rich-rev-count[data-deleted]::before { margin-left: .25em; content: attr(data-deleted); color: var(--rev-ink); }
+.rich-rev-count[data-added]::after { margin-left: .25em; content: attr(data-added); color: var(--add-ink); }
+.rich-rev-index:has(+ [data-deleted]:not([data-added])) {
+  background: var(--rev-bg);
+  color: var(--rev-ink);
 }
+.rich-rev-index:has(+ [data-added]:not([data-deleted])) {
+  background: var(--add-bg);
+  color: var(--add-ink);
+}
+.rich-rev-mark:hover, .rich-rev-mark:focus-visible {
+  outline: 1px solid var(--accent-border);
+  outline-offset: 1px;
+}
+:is(#rich-editor[data-review="simple"], .has-dense-marks) .rich-rev-mark { padding: 0; }
+:is(#rich-editor[data-review="simple"], .has-dense-marks) .rich-rev-count { display: none; }
 .rich-caret-anchor { display: inline-block; width: 0; overflow: visible; }
 .rich-chip.rich-rev-ins-chip {
   color: var(--add-ink) !important;
@@ -251,11 +275,32 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
   gap: 8px;
   padding: 8px 0;
 }
-.rich-change + .rich-change { border-top: 1px solid var(--border-subtle); }
+.rich-change-summary {
+  display: flex;
+  gap: 14px;
+  padding: 7px 0;
+  font-size: .9em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rich-change-summary .is-deleted { color: var(--rev-ink); }
+.rich-change-summary .is-added { color: var(--add-ink); }
+.rich-change:not(:first-child) { border-top: 1px solid var(--border-subtle); }
+.rich-change .rich-change-number {
+  min-width: 1.8em;
+  margin-top: 2px;
+  padding: 0 .32em;
+  border-radius: 1em;
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.rich-change-number:hover { text-decoration: underline; }
 .rich-change-body { flex: 1; min-width: 0; }
 .rich-change-line { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
 .rich-change-line + .rich-change-line { margin-top: 4px; }
-.rich-change-label { color: var(--rev-ink); font-size: .92em; font-weight: 600; }
+.rich-change-label { font-variant-numeric: tabular-nums; color: var(--rev-ink); font-size: .92em; font-weight: 600; }
 .rich-change-line.is-added .rich-change-label { color: var(--add-ink); }
 .rich-change-text { white-space: pre-wrap; }
 .rich-change-text del {
@@ -323,6 +368,74 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
   border-color: var(--accent-border);
 }
 
+/* Reuse the margin between blocks for the insertion target. No invisible
+   controls sit on the first or last line of an editing host. */
+.rich-sheet:focus { outline: none; }
+.rich-gap {
+  height: 14px;
+  position: relative;
+  user-select: none;
+}
+.rich-sheet > :is(.rich-block, .rich-change-list):has(+ .rich-gap) { margin-bottom: 0; }
+.rich-sheet > .rich-gap + .rich-block { margin-top: 0; }
+.rich-sheet > .rich-para-wrap { display: flow-root; }
+
+.rich-card + .rich-gap, .rich-gap:has(+ .rich-card), .rich-gap:has(+ .rich-h3) { height: 18px; }
+.rich-gap:has(+ .rich-h2) { height: 22px; }
+.rich-gap:has(+ .rich-h1) { height: 28px; }
+.rich-gap .rich-add-paragraph {
+  position: absolute;
+  inset: 0 0 0 -17px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  z-index: 1;
+  opacity: 0;
+  cursor: text;
+  background: transparent;
+  transition: opacity .12s;
+}
+.rich-gap .rich-add-paragraph:hover, .rich-add-paragraph:focus-visible {
+  opacity: 1;
+  background: transparent;
+}
+.rich-add-paragraph::before {
+  content: '+';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  font: 600 15px/15px var(--font-sans);
+  color: var(--accent-ink);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  cursor: pointer;
+}
+.rich-add-paragraph::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 20px;
+  right: 0;
+  height: 1px;
+  background: var(--accent-border);
+}
+.rich-block[tabindex]:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 1px;
+}
+.rich-para-wrap.is-empty .rich-prose::before {
+  content: '输入新段落…';
+  position: absolute;
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
+}
+.rich-para-wrap.is-empty > .rich-para-rev-pill { display: none; }
+
 /* Whole-Paragraph Inserted / Deleted Revision Chrome */
 .rich-para-wrap.is-inserted {
   padding: 6px 10px 8px;
@@ -343,12 +456,18 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
   background: var(--rev-bg);
   border: 1px solid var(--rev-border);
 }
+.rich-para-rev-pill[hidden] { display: none; }
 .rich-para-wrap.is-inserted > .rich-para-rev-pill {
-  margin-bottom: 4px;
+  float: left;
+  margin: .32em .85em 0 0;
+  position: relative;
+  user-select: none;
   color: var(--add-ink);
   background: var(--surface);
   border-color: transparent;
 }
+.rich-para-wrap.is-inserted.is-dirty::before { background: var(--add-ink); }
+.rich-para-wrap.is-inserted .rich-prose:focus { background: transparent; }
 .rich-para-wrap.is-abstract.is-dirty {
   border-left-color: var(--rev-color);
 }
@@ -586,9 +705,7 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
   border-radius: 0 10px 10px 0;
   margin-bottom: 14px;
 }
-.rich-para-wrap.is-abstract + .rich-para-wrap.is-abstract {
-  margin-top: -6px;
-}
+.rich-para-wrap.is-abstract + .rich-gap:has(+ .rich-para-wrap.is-abstract) { height: 10px; }
 .rich-keywords-wrap {
   display: flex;
   align-items: baseline;
@@ -674,8 +791,8 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
 /* Editable Prose Paragraphs */
 .rich-prose {
   outline: none;
-  padding: 4px 6px;
-  margin: -4px -6px;
+  padding: 0 6px;
+  margin: 0 -6px;
   border-radius: 8px;
   min-height: 1.8em;
   overflow-wrap: anywhere;
@@ -1262,7 +1379,7 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
 
 /* The clean view changes presentation only. All edits remain in the model. */
 #rich-editor[data-review="simple"] .rich-math-rev-old,
-#rich-editor[data-review="clean"] :is(.rich-cut,
+#rich-editor[data-review="clean"] :is(.rich-rev-mark,
   .rich-para-rev-pill, .rich-card-rev-badge,
   .rich-math-rev-old, .rich-math-rev-tag) { display: none; }
 #rich-editor[data-review="clean"] .rich-block.is-dirty::before { display: none; }

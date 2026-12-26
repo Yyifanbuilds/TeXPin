@@ -6,6 +6,8 @@ import {
   formatEditedParagraph,
   assembleLatexSource,
   blockChanges,
+  paragraphSlots,
+  insertionPadding,
   sourceEdits,
   latexToUnits,
   diffUnits,
@@ -194,7 +196,10 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   let checkpoint = null;
   let tracks = new WeakMap();
   let composing = false;
-  const editing = () => composing || !!activeChip;
+  const editing = () => {
+    const track = document.activeElement?._track;
+    return composing || !!activeChip || !!(track?.block?.inserted && !track.current.length);
+  };
   container.addEventListener('compositionstart', () => { composing = true; }, true);
   container.addEventListener('compositionend', () => { composing = false; }, true);
 
@@ -302,7 +307,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   const btnInlineMath = mkToolBtn('$ 公式', '在光标处插入行内公式 (Ctrl+M)', () => insertInlineMathAtCaret());
   const btnDisplayMath = mkToolBtn('$$ 独立公式', '在当前段落后插入独立公式块', () => insertDisplayMathBlock());
   const btnCite = mkToolBtn('[引用]', '在光标处插入文献引用 \\cite{}', () => insertChipAtCaret('link', '\\cite{key}', {kind: 'cite', keys: 'key'}));
-  toolLeft.append(btnBold, btnItalic, btnInlineMath, btnDisplayMath, btnCite);
+  const btnParagraph = mkToolBtn('＋ 段落', '在下方插入自然段 (Ctrl+Enter)，按住 Shift 在上方插入', e => {
+    const card = document.activeElement?.closest('.rich-block')
+      || activeEditableContext()?.closest('.rich-block')
+      || findNearestBlockCard(stickyBar.getBoundingClientRect().bottom + 20);
+    insertParagraph(slotBy(card, e.shiftKey));
+  });
+  toolLeft.append(btnBold, btnItalic, btnInlineMath, btnDisplayMath, btnCite, btnParagraph);
 
   const btnSyncBind = el('button', 'rich-sync-bind-btn');
   btnSyncBind.id = 'rich-sync-pdf-btn';
@@ -339,6 +350,8 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   };
   toolRight.append(btnSyncBind, statusText, btnRevert);
   const sheet = el('div', 'rich-sheet');
+  sheet.tabIndex = -1;
+  let slots = [];
   const review = mountReview({
     container, sheet, invalidate: invalidateLayoutCache,
     revert(track, change, old) {
@@ -545,12 +558,19 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   }
 
   function pending(block) {
-    return checkpoint ? checkpoint.stamps.get(block) !== stamp(block) : !!blockChanges(block).length;
+    if (!checkpoint || !checkpoint.stamps.has(block)) return !!blockChanges(block).length;
+    return checkpoint.stamps.get(block) !== stamp(block);
   }
 
   function dirtyCount() {
     let count = 0;
-    for (const b of blocks) if (pending(b)) count++;
+    for (const block of blocks) {
+      if (checkpoint && !pending(block)) continue;
+      const parts = blockChanges(block);
+      // Number revisions within a paragraph, not just the affected paragraphs.
+      if (checkpoint && !parts.length) count++;
+      for (const part of parts) count += part.deleted ? 1 : tracks.get(part)?.changes.length || 1;
+    }
     if (checkpoint) for (const b of checkpoint.stamps.keys()) {
       if (!blockEls.has(b.id)) count++;
     }
@@ -755,8 +775,23 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   }
 
   function renderTrackedEditable(track) {
-    const ops = diffUnits(track.reviewBase ?? track.markBase ?? track.baseline, track.current);
+    const base = track.reviewBase ?? track.markBase ?? track.baseline;
+    const ops = diffUnits(base, track.current);
     track.changes = reviewGroups(ops);
+    // Closely spaced counters can take up more space than the sentence itself.
+    // Keep every index; the row, summary and tooltip still show exact counts.
+    track.el.classList.toggle('has-dense-marks',
+      track.changes.length >= 4 && track.current.length < track.changes.length * 12);
+    const newParagraph = track.block?.inserted && !base.length && !track.reviewBase;
+    if (track.block?.inserted) {
+      const wrap = track.el.closest('.rich-para-wrap');
+      wrap?.classList.toggle('is-inserted', !track.reviewBase);
+      const pill = wrap?.querySelector('.rich-para-rev-pill');
+      if (pill) {
+        pill.hidden = !!track.reviewBase;
+        pill.textContent = newParagraph ? '新增段落' + (track.current.length ? ' +' + track.current.length : '') : '分段';
+      }
+    }
     // Reuse original, unchanged units to preserve their exact spelling and
     // location across a sequence of DOM input events.
     if (!track.reviewBase && !track.markBase) track.current = ops.filter(o => o.op !== 'deleted').flatMap(o => o.units);
@@ -767,19 +802,10 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const change = track.changes[groupIndex];
       if (change && change.start === liveCounter.val && op.op !== 'same') {
         groupIndex++;
-        if (change.deleted) {
-          const cut = el('span', 'rich-cut');
-          cut.contentEditable = 'false';
-          cut.setAttribute('aria-hidden', 'true');
-          const removed = change.runs.filter(r => r.op === 'deleted').map(r => unitsToPlainText(r.units));
-          cut.title = '已删除：' + removed.join(' … ').slice(0, 160) + '（点击查看修订）';
-          cut.onpointerdown = e => e.preventDefault();
-          cut.onclick = () => review.reveal(change);
-          frag.append(cut);
-        }
+        if (!newParagraph) frag.append(review.marker(change));
       }
       if (op.op === 'deleted') continue;
-      const added = op.op === 'added';
+      const added = op.op === 'added' && !newParagraph;
       const parent = added ? el('ins', 'rich-rev-ins') : frag;
       appendUnitRuns(parent, op.units, {added, track, liveCounter});
       if (added) frag.append(parent);
@@ -841,7 +867,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (restoreSelection && (forceFocus || document.activeElement === track.el)) {
       setLogicalSelection(track.el, nextSelStart, nextSelEnd, preferIns);
     }
-    const dirty = track.block?.inserted ? true : !unitsEqual(track.baseline, track.current);
+    const dirty = !unitsEqual(track.baseline, track.current);
     track.onSync(track.current, dirty);
     review.update(track.el.closest('.rich-block'));
     if (restoreSelection) keepCaretVisible(track.el);
@@ -874,6 +900,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (unitsEqual(nextUnits, track.current)) {
       if (track.el.querySelector('br') || track.changes.length) {
         renderTrackedEditable(track);
+        review.update(track.el.closest('.rich-block'));
         if (sel) setLogicalSelection(track.el, sel.start, sel.end, true);
       }
       return;
@@ -916,8 +943,29 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       setSelectedBlock(null);
     });
 
+    const enter = (sel, shortcut, before) => {
+      const card = editableEl.closest('.rich-block');
+      if (singleLine || shortcut || block?.argument) {
+        const above = before || (!shortcut && sel.collapsed && !sel.start && track.current.length > 0);
+        insertParagraph(slotBy(card, above));
+      } else if (block && !before) {
+        const slot = sel.collapsed && sel.start === track.current.length && !block.inAbstract && slotBy(card, false);
+        if (slot) {
+          insertParagraph(slot);
+        } else {
+          replaceParagraphs(track, sel.start, track, sel.end, [[], []]);
+        }
+      }
+    };
+
     editableEl.addEventListener('beforeinput', e => {
       if (!track.composing && !e.isComposing) {
+        if (e.cancelable && ['insertParagraph', 'insertLineBreak'].includes(e.inputType)) {
+          e.preventDefault();
+          const sel = getLogicalSelection(editableEl);
+          if (sel) enter(sel, false, e.inputType === 'insertLineBreak');
+          return;
+        }
         track._beforeInput = {units: track.current, sel: getLogicalSelection(editableEl)};
       }
     });
@@ -1033,7 +1081,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     });
 
     editableEl.addEventListener('keydown', e => {
-      if (e.isComposing || track.composing) return;
+      if (e.isComposing || e.keyCode === 229 || track.composing || e.target !== editableEl) return;
 
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
         const k = e.key.toLowerCase();
@@ -1048,14 +1096,16 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       if (!sel) return;
       e.preventDefault();
       if (e.key === 'Enter') {
-        if (!singleLine && !e.shiftKey && block) replaceParagraphs(track, sel.start, track, sel.end, [[], []]);
+        enter(sel, e.ctrlKey || e.metaKey, e.shiftKey);
         return;
       }
       const backward = e.key === 'Backspace';
       let {start, end} = sel;
       if (sel.collapsed) {
         if (backward ? !start : end === track.current.length) {
-          if (!singleLine && block) joinAtEdge(track, backward);
+          if (block?.inserted && !track.current.length && !track.markBase?.length && !track.reviewBase) {
+            removeEmptyParagraph(track, backward);
+          } else if (!singleLine && block) joinAtEdge(track, backward);
           return;
         }
         const word = e.ctrlKey || e.metaKey;
@@ -1127,55 +1177,112 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     insertChipAtCaret('math', '$x$', {inner: 'x'});
   }
 
+  function refreshSlots() {
+    for (const gap of sheet.querySelectorAll('.rich-gap')) gap.remove();
+    slots = paragraphSlots(source, blocks, b => !blockEls.get(b.id)?.hidden);
+    for (const slot of slots) {
+      const gap = el('div', 'rich-gap');
+      const button = el('button', 'rich-add-paragraph');
+      button.type = 'button';
+      button.tabIndex = -1;
+      button.title = '在此插入自然段';
+      button.setAttribute('aria-label', button.title);
+      button.onpointerdown = e => e.preventDefault();
+      button.onclick = () => insertParagraph(slot);
+      gap.append(button);
+      sheet.insertBefore(gap, blockEls.get(slot.right?.id) ?? null);
+    }
+    invalidateHeadingCache();
+  }
+
+  function slotBy(card, before) {
+    if (!card) return slots.at(-1);
+    const id = card.dataset.blockId;
+    return slots.find(slot => before ? slot.right?.id === id : slot.left?.id === id || slot.left?.labelFor === id);
+  }
+
+  function focusEdge(card, end) {
+    const ed = card?.querySelector('.rich-prose,.rich-heading-edit');
+    if (ed?._track) setLogicalSelection(ed, end ? ed._track.current.length : 0);
+    else (card?.isConnected && card.hasAttribute('tabindex') ? card : sheet).focus({preventScroll: true});
+  }
+
+  // Keep a single history action for the block and its DOM. It works in both
+  // directions, including Backspace on an empty paragraph between two figures.
+  function toggleInserted(block, node, index, insert, neighbour, atEnd) {
+    const active = document.activeElement;
+    const sel = insert && active?._track ? getLogicalSelection(active) : null;
+    const apply = present => {
+      if (present) {
+        const next = blockEls.get(blocks[index]?.id) ?? null;
+        blocks.splice(index, 0, block);
+        blockEls.set(block.id, node);
+        sheet.insertBefore(node, next);
+      } else {
+        blocks.splice(index, 1);
+        blockEls.delete(block.id);
+        node.remove();
+        if (selectedBlockId === block.id) setSelectedBlock(null);
+      }
+      refreshSlots();
+      notifyDirty();
+      review.update(node);
+      if (present) {
+        if (block.kind === 'paragraph') {
+          const p = node.querySelector('.rich-prose');
+          setLogicalSelection(p, 0);
+          keepCaretVisible(p);
+        } else {
+          setSelectedBlock(block.id);
+          node.focus({preventScroll: true});
+        }
+        node.scrollIntoView({block: 'nearest', inline: 'nearest'});
+      } else if (sel && active.isConnected) {
+        setLogicalSelection(active, sel.start, sel.end);
+      } else {
+        focusEdge(neighbour, atEnd);
+      }
+    };
+    remember({undo: () => apply(!insert), redo: () => apply(insert)});
+    apply(insert);
+  }
+
+  function insertBlock(slot, values) {
+    if (!slot) {
+      say?.('请在正文的段落间隙插入，避免改动模板或文档信息。');
+      return null;
+    }
+    const block = {
+      id: 'ins' + crypto.randomUUID(), inserted: true, deleted: false,
+      start: slot.offset, end: slot.offset, inAbstract: slot.inAbstract, raw: '', ...values,
+    };
+    const node = renderBlock(block);
+    toggleInserted(block, node, slot.index, true, blockEls.get((slot.left ?? slot.right)?.id), !!slot.left);
+    return node;
+  }
+
+  function insertParagraph(slot) {
+    if (composing) return;
+    return insertBlock(slot, {kind: 'paragraph', editedRaw: '', dirty: false});
+  }
+
+  function removeEmptyParagraph(track, backward) {
+    const b = track.block;
+    const node = blockEls.get(b.id);
+    const neighbour = backward ? slotBy(node, true)?.left : slotBy(node, false)?.right;
+    toggleInserted(b, node, blocks.indexOf(b), false, blockEls.get(neighbour?.id), backward);
+  }
+
   function insertDisplayMathBlock(initialTex = null, openEditor = true, afterEditable = null) {
     const selectedEl = selectedBlockId ? blockEls.get(selectedBlockId) : null;
     const ed = afterEditable || (selectedEl ? null : activeEditableContext());
-    const hostCard = ed?.closest?.('[data-block-id]') || selectedEl;
-    const idx = hostCard ? blocks.findIndex(b => b.id === hostCard.dataset.blockId) : blocks.length - 1;
-    const refBlock = blocks[idx];
-    if (!refBlock) return null;
-    const offset = refBlock.outerEnd ?? refBlock.end;
-    const rawTex = initialTex || '\\begin{equation}\n  E = mc^2\n\\end{equation}';
-    const envM = /^\\begin\s*\{([^}]+)\}/.exec(rawTex);
-    const newBlock = {
-      id: 'ins' + Date.now() + Math.random().toString(36).slice(2, 6),
-      kind: 'math',
-      env: envM ? envM[1] : 'equation',
-      label: '',
-      start: offset,
-      end: offset,
-      raw: '',
-      editedRaw: rawTex,
-      dirty: true,
-      inserted: true,
-      deleted: false,
-      separatorBefore: '\n\n',
-    };
-    const node = renderBlock(newBlock);
-    const redo = () => {
-      const index = blocks.indexOf(refBlock) + 1;
-      const next = blockEls.get(blocks[index]?.id) ?? null;
-      blocks.splice(index, 0, newBlock);
-      sheet.insertBefore(node, next);
-      blockEls.set(newBlock.id, node);
-      notifyDirty();
-      setSelectedBlock(newBlock.id);
-      node.focus({preventScroll: true});
-    };
-    const undo = () => {
-      const index = blocks.indexOf(newBlock);
-      if (index < 0) return;
-      blocks.splice(index, 1);
-      blockEls.delete(newBlock.id);
-      node.remove();
-      setSelectedBlock(selectedEl ? refBlock.id : null);
-      (ed ?? selectedEl ?? sheet.querySelector('[contenteditable]'))?.focus({preventScroll: true});
-      notifyDirty();
-    };
-    remember({undo, redo});
-    redo();
-    if (openEditor) node.querySelector('.rich-math-toggle')?.click();
-    return newBlock;
+    const host = ed?.closest?.('[data-block-id]') || selectedEl;
+    const tex = initialTex || '\\begin{equation}\n  E = mc^2\n\\end{equation}';
+    const node = insertBlock(slotBy(host, false), {
+      kind: 'math', env: /^\\begin\s*\{([^}]+)\}/.exec(tex)?.[1] || 'equation',
+      label: '', editedRaw: tex, dirty: true,
+    });
+    if (openEditor) node?.querySelector('.rich-math-toggle')?.click();
   }
 
   // Lazy PDF Figure Canvas Renderer.
@@ -1243,7 +1350,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   // Paragraph Split / Merge / Delete Logic.
   function syncParagraphUnits(block, units, isDirty) {
-    block.dirty = isDirty || block.inserted || block.deleted;
+    block.dirty = block.inserted ? !!units.length : isDirty || block.deleted;
     block.editedRaw = null;
     if (block.dirty && !block.deleted) {
       const serialized = serializeUnitsToLatex(units);
@@ -1255,7 +1362,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         return indent + formatEditedParagraph(line, true);
       }).join('\n') : serialized;
     }
-    blockEls.get(block.id)?.classList.toggle('is-dirty', block.dirty);
+    const card = blockEls.get(block.id);
+    card?.classList.toggle('is-dirty', block.dirty);
+    card?.classList.toggle('is-empty', !units.length && block.inserted);
   }
 
   // A split, join or multiple-paragraph replacement is one undoable change.
@@ -1310,7 +1419,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         const block = {
           id: 'ins' + crypto.randomUUID(), kind: 'paragraph', inAbstract: first.block.inAbstract,
           start: last.block.end, end: last.block.end, raw: '', editedRaw: '', dirty: true,
-          inserted: true, deleted: false, separatorBefore: '\n\n',
+          inserted: true, deleted: false,
         };
         row = state(block, renderBlock(block));
       }
@@ -1353,7 +1462,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       }
       sheet.insertBefore(frag, next);
       for (const row of to) if (!row.deleted) review.update(row.node);
-      invalidateHeadingCache();
+      refreshSlots();
       notifyDirty();
       setLogicalSelection(focus.el, position);
       keepCaretVisible(focus.el);
@@ -1637,11 +1746,11 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (block.kind === 'paragraph') {
       const wrap = el('div', 'rich-block rich-para-wrap'
         + (block.inAbstract ? ' is-abstract' : '')
-        + (block.inserted ? ' is-inserted is-dirty' : ''));
+        + (block.inserted ? ' is-inserted is-empty' : ''));
       wrap.dataset.blockId = block.id;
 
       if (block.inserted) {
-        const insTag = el('span', 'rich-para-rev-pill is-ins', '分段');
+        const insTag = el('span', 'rich-para-rev-pill is-ins', '新增段落');
         wrap.append(insTag);
       }
 
@@ -2083,7 +2192,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   }, true);
 
   sheet.addEventListener('keydown', e => {
-    if (e.isComposing || !['Backspace', 'Delete', 'Enter'].includes(e.key)) return;
+    if (e.isComposing || e.keyCode === 229 || !['Backspace', 'Delete', 'Enter'].includes(e.key)) return;
+    if (e.key === 'Enter' && e.target.matches('.rich-block[tabindex]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      insertParagraph(slotBy(e.target, e.shiftKey));
+      return;
+    }
     const replace = selectedParagraphs();
     if (!replace) return;
     e.preventDefault();
@@ -2396,7 +2511,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   // Left-button double-click on Rich-Text content -> center nearby content in Left Compare PDF & re-calibrate sync!
   sheet.addEventListener('dblclick', e => {
-    if (!onDoubleClickLocate) return;
+    if (!onDoubleClickLocate || e.target.closest('button,.rich-change-list')) return;
     const info = resolveSourcePointAtEvent(e, {allowMetaBlocks: false});
     if (!info) return;
 
@@ -2539,16 +2654,18 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     blocks = parseLatexBlocks(source);
     blockEls.clear();
     lastFocusedEditable = null;
+    selectedBlockId = null;
 
     const frag = document.createDocumentFragment();
     for (const b of blocks) {
       const node = renderBlock(b);
+      if (node.matches('.rich-card,.rich-list-wrap,.rich-input-strip,.rich-bib-section')) node.tabIndex = 0;
       blockEls.set(b.id, node);
       frag.append(node);
     }
     review.clear();
     sheet.replaceChildren(frag);
-    invalidateHeadingCache();
+    refreshSlots();
     if (caret) restoreCaret(caret);
     if (savedAnchor) {
       pendingScrollRestore = savedAnchor;
@@ -2575,10 +2692,15 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const index = Array.from(card.querySelectorAll(type)).indexOf(active);
     // Several new paragraphs can share the same source coordinate. Count
     // their actual serialized lengths first, then account for external edits.
-    const preceding = sourceEdits(source, blocks.slice(0, blocks.indexOf(block)));
+    const prior = blocks.slice(0, blocks.indexOf(block));
+    const preceding = sourceEdits(source, prior);
     let start = block.start;
     for (const edit of preceding) start += edit.text.length - (edit.end - edit.start);
-    if (block.inserted) start += (block.separatorBefore ?? '\n\n').length;
+    if (block.inserted) {
+      const padding = insertionPadding(source, block.start);
+      const continued = prior.some(b => b.inserted && b.start === block.start && blockChanges(b).length);
+      start += continued ? 2 - padding.after.length : padding.before.length;
+    }
     const offset = mapOffset(start, textEdits(assemble(), nextSource));
     return {type, index, offset, kind: block.kind, sel, value: textarea ? active.value : track.current};
   }

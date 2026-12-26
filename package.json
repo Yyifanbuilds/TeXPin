@@ -3,7 +3,7 @@
   "displayName": "TeXPin",
   "description": "Preview, edit and annotate a LaTeX project in VS Code.",
   "publisher": "texpin",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "license": "UNLICENSED",
   "repository": { "type": "git", "url": "https://github.com/Yyifanbuilds/TeXPin.git" },
   "engines": { "vscode": "^1.116.0" },

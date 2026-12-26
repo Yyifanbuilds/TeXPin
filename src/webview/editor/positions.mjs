@@ -1,9 +1,9 @@
 import {latexToUnits} from './latex-blocks.mjs';
 import {graphemes as unitGraphemes} from './diff.mjs';
 
-function isDelNode(node) {
+function isRevisionMark(node) {
   return node?.nodeType === Node.ELEMENT_NODE
-    && node.classList.contains('rich-cut');
+    && node.classList.contains('rich-rev-mark');
 }
 
 export function extractUnitsFromDom(root, fmt = '') {
@@ -16,7 +16,7 @@ export function extractUnitsFromDom(root, fmt = '') {
         out.push({type: 'char', ch: segment, fmt});
       }
     } else if (child.nodeType === Node.ELEMENT_NODE) {
-      if (isDelNode(child)) continue;
+      if (isRevisionMark(child)) continue;
       if (child.dataset?.tex !== undefined) {
         const baseUnit = child._unit || latexToUnits(child.dataset.tex)[0] || {
           type: 'chip',
@@ -51,7 +51,7 @@ function countLiveUnitsInNode(node) {
     return n;
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return 0;
-  if (isDelNode(node)) return 0;
+  if (isRevisionMark(node)) return 0;
   if (node.dataset?.tex !== undefined) return 1;
   let total = 0;
   for (const child of node.childNodes) total += countLiveUnitsInNode(child);
@@ -99,7 +99,7 @@ export function getLogicalOffset(root, targetNode, targetOffset, biasEnd = false
         const prefix = node.data.slice(0, targetOffset).replace(/[\u200b\r]/g, '');
         for (const _ of unitGraphemes.segment(prefix)) count++;
       } else if (node.nodeType === Node.ELEMENT_NODE) {
-        if (isDelNode(node)) { found = true; return; }
+        if (isRevisionMark(node)) { found = true; return; }
         if (node.dataset?.tex !== undefined) {
           if (targetOffset > 0) count += 1;
           found = true;
@@ -117,7 +117,7 @@ export function getLogicalOffset(root, targetNode, targetOffset, biasEnd = false
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
-    if (isDelNode(node)) {
+    if (isRevisionMark(node)) {
       if (node.contains(targetNode)) { found = true; return; }
       return;
     }
@@ -172,7 +172,7 @@ function collectLiveLeaves(root) {
         if (!clean) continue;
         leaves.push({node: child, isChip: false, inIns});
       } else if (child.nodeType === Node.ELEMENT_NODE) {
-        if (isDelNode(child) || child.classList.contains('rich-caret-anchor')) continue;
+        if (isRevisionMark(child) || child.classList.contains('rich-caret-anchor')) continue;
         if (child.dataset?.tex !== undefined) {
           leaves.push({node: child, isChip: true, inIns});
         } else {
@@ -334,7 +334,7 @@ export function bindParagraphSelection(sheet) {
   const clear = () => CSS.highlights?.delete('texpin-range');
   sheet.addEventListener('pointerdown', e => {
     clear();
-    drag = e.button === 0 && e.pointerType === 'mouse' && !e.shiftKey ? hit(e) : null;
+    drag = !e.target.closest('button,.rich-change-list') && e.button === 0 && e.pointerType === 'mouse' && !e.shiftKey ? hit(e) : null;
   });
   const extend = e => {
     if (!drag) return;

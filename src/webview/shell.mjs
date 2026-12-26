@@ -1063,7 +1063,7 @@ const compareRightHandler={
 };
 const richRightHandler={
   isActive:()=>richMode&&!mdMode&&log.hidden,
-  shouldIgnore:e=>Boolean(e.target?.closest?.('.rich-toolbar,.rich-chip-popover,button,.rich-card-actions,.rich-change-list,.rich-cut')),
+  shouldIgnore:e=>Boolean(e.target?.closest?.('.rich-toolbar,.rich-chip-popover,button,.rich-card-actions,.rich-change-list')),
   prepareSingle:e=>prepareRichContextMenu(e),
   onDouble:e=>{
     if(!richEditor.revealAtEvent(e))message('请右键双击富文本正文、公式或图卡以定位到源码。',true);
