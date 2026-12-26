@@ -4,10 +4,10 @@ const shortcutDefaults = {'note-key': 'Ctrl+Shift+Z', 'save-key': 'Enter', 'mode
 const shortcutLabels = {'note-key': '提问或批注', 'save-key': '保存批注', 'mode-key': 'PDF / 富文本切换'};
 
 export const AI_CLIENTS = [
-  {id: 'codex', name: 'Codex', keyOption: 'ai-key-codex', defaultKey: 'Ctrl+Shift+Z', defaultEnabled: true},
-  {id: 'antigravity', name: 'Antigravity', keyOption: 'ai-key-antigravity', defaultKey: 'Ctrl+Shift+X', defaultEnabled: true},
-  {id: 'claude', name: 'Claude', keyOption: 'ai-key-claude', defaultKey: 'Alt+K', defaultEnabled: false},
-  {id: 'copilot', name: 'Copilot', keyOption: 'ai-key-copilot', defaultKey: 'Ctrl+L', defaultEnabled: false},
+  {id: 'codex', name: 'Codex', keyOption: 'ai-key-codex', defaultKey: '自动', defaultEnabled: true},
+  {id: 'antigravity', name: 'Antigravity', keyOption: 'ai-key-antigravity', defaultKey: '自动', defaultEnabled: true},
+  {id: 'claude', name: 'Claude', keyOption: 'ai-key-claude', defaultKey: '自动', defaultEnabled: false},
+  {id: 'copilot', name: 'Copilot', keyOption: 'ai-key-copilot', defaultKey: '自动', defaultEnabled: false},
 ];
 const defaultEnabledClients = AI_CLIENTS.filter(c => c.defaultEnabled).map(c => c.id);
 
@@ -362,14 +362,14 @@ function popup(anchor, panel) {
 }
 
 function readClientConfig(actions) {
-  const raw = actions.getOption('ai-clients');
   const validIds = new Set(AI_CLIENTS.map(c => c.id));
-  const parsed = typeof raw === 'string' && raw.trim()
-    ? raw.split(',').map(s => s.trim()).filter(id => validIds.has(id))
-    : defaultEnabledClients;
-  const enabled = new Set(parsed.length ? parsed : defaultEnabledClients);
+  const parse = raw => String(raw || '').split(',').map(s => s.trim()).filter(id => validIds.has(id));
+  const detected = actions.getOption('detected-ai-clients');
+  const defaults = new Set(detected ? parse(detected) : defaultEnabledClients);
+  const custom = parse(actions.getOption('ai-clients'));
+  const enabled = new Set(custom.length ? custom : defaults);
   const keys = Object.fromEntries(AI_CLIENTS.map(c => [c.id, actions.getOption(c.keyOption) || c.defaultKey]));
-  return {enabled, keys};
+  return {enabled, keys, defaults};
 }
 
 function createClientMenu(id, parent, getClients, choose) {
@@ -380,7 +380,7 @@ function createClientMenu(id, parent, getClients, choose) {
     choices.replaceChildren();
     const list = getClients();
     if (!list.length) {
-      choices.append(create('div', {className: 'paperpdf-target-empty', textContent: '请先在「自定义」中勾选 AI 客户端。'}));
+      choices.append(create('div', {className: 'paperpdf-target-empty', textContent: '请先在当前 VS Code 中启用 AI 扩展，再到「自定义」选择客户端。'}));
       return;
     }
     for (const client of list) {
@@ -492,7 +492,7 @@ function mountCustomize(actions, systemHost, onClientsChange) {
   const secClients = create('div', {className: 'custom-section'});
   secClients.append(
     create('div', {className: 'custom-section-title', textContent: 'AI 客户端与行号导入快捷键'}),
-    create('small', {className: 'custom-hint', textContent: '勾选你使用的客户端，并设置将选中源码行号加入该对话的快捷键。'})
+    create('small', {className: 'custom-hint', textContent: '默认按客户端命令附加源码，无需统一快捷键。可录入已有组合键，按退格键恢复自动。'})
   );
   const clientList = create('div', {className: 'custom-clients'});
   const clientControls = {};
@@ -518,7 +518,8 @@ function mountCustomize(actions, systemHost, onClientsChange) {
       if (e.key === 'Tab' || e.key === 'Escape' || e.isComposing) return;
       e.preventDefault();
       const combo = keyName(e);
-      if (combo) field.value = combo;
+      if (e.key === 'Backspace' || e.key === 'Delete') field.value = client.defaultKey;
+      else if (combo) field.value = combo;
     });
     check.onchange = () => {
       row.classList.toggle('is-enabled', check.checked);
@@ -537,15 +538,15 @@ function mountCustomize(actions, systemHost, onClientsChange) {
     for (const key of Object.keys(noteFields)) noteFields[key].value = shortcutDefaults[key];
     for (const client of AI_CLIENTS) {
       const ctrl = clientControls[client.id];
-      ctrl.check.checked = client.defaultEnabled;
-      ctrl.row.classList.toggle('is-enabled', client.defaultEnabled);
+      ctrl.check.checked = clientConfig.defaults.has(client.id);
+      ctrl.row.classList.toggle('is-enabled', ctrl.check.checked);
       ctrl.field.value = client.defaultKey;
     }
   };
 
   save.onclick = async () => {
     const selectedIds = AI_CLIENTS.filter(c => clientControls[c.id].check.checked).map(c => c.id);
-    if (!selectedIds.length) {
+    if (!selectedIds.length && clientConfig.defaults.size) {
       actions.say('请至少勾选一个 AI 客户端。');
       return;
     }
@@ -555,7 +556,8 @@ function mountCustomize(actions, systemHost, onClientsChange) {
         await actions.saveOption(key, noteFields[key].value);
         shortcutValues[key] = noteFields[key].value;
       }
-      await actions.saveOption('ai-clients', selectedIds.join(','));
+      const automatic = selectedIds.length === clientConfig.defaults.size && selectedIds.every(id => clientConfig.defaults.has(id));
+      await actions.saveOption('ai-clients', automatic ? '' : selectedIds.join(','));
       clientConfig.enabled = new Set(selectedIds);
       for (const client of AI_CLIENTS) {
         const val = clientControls[client.id].field.value.trim() || client.defaultKey;
@@ -613,7 +615,7 @@ function mountCustomize(actions, systemHost, onClientsChange) {
     }
     if (e.repeat) return;
     // Block global shortcuts when typing inside dialogs, popovers, find bar, or notes sidebar
-    const inModalOrTool = el?.closest('#chat-quick, #paperpdf-notes, #texpin-pdf-find, #settings-menu, #project-dialog, dialog[open], [popover]:popover-open, input, select');
+    const inModalOrTool = el?.closest('#chat-quick, #paperpdf-notes, #texpin-pdf-find, #settings-menu, #project-dialog, .rich-conflicts, dialog[open], [popover]:popover-open, input, select');
     const inRichArea = el?.closest('#rich-editor, .rich-chip-popover');
     if (inModalOrTool && !el?.closest('.rich-chip-popover')) return;
     if (!inRichArea && el?.closest('textarea, [contenteditable=true], [role=slider]')) return;

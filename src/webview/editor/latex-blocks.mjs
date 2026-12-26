@@ -1,3 +1,6 @@
+import {applyEdits, diffRanges, graphemes, textEdits} from './diff.mjs';
+import {beforeComment, documentBounds, findUnescapedPercent, splitLatexSentences} from './prose.mjs';
+export {findUnescapedPercent};
 // Lossless, block-level LaTeX document parser, inline tokenizer, and local-patch serializer.
 // Invariant: untouched blocks copy verbatim from the original source (0 bytes changed).
 
@@ -11,11 +14,6 @@ const LIST_ENVS = new Set(['itemize', 'enumerate', 'description', 'highlights'])
 const ABSTRACT_ENVS = new Set(['abstract', 'abstract*', 'cabstract', 'eabstract', 'IEEEabstract']);
 const KEYWORD_ENVS = new Set(['keyword', 'keywords', 'IEEEkeywords', 'ckeywords', 'ekeywords']);
 const WRAPPER_ENVS = new Set(['frontmatter', 'titlepage', 'abstract', 'quote', 'quotation', 'center', 'flushleft', 'flushright', 'singlespace', 'doublespace']);
-const RAW_ONLY_ENVS = new Set([
-  'verbatim', 'verbatim*', 'lstlisting', 'minted', 'tikzpicture', 'pgfpicture',
-  'comment', 'filecontents', 'filecontents*', 'algorithm', 'algorithmic', 'algorithm2e',
-]);
-
 const HEADING_RE = /^\\(part|chapter|section|subsection|subsubsection|paragraph)(\*?)(?:\[[^\]]*\])?\{/;
 const HEADING_LEVEL = {part: 1, chapter: 1, section: 1, subsection: 2, subsubsection: 3, paragraph: 4};
 const INPUT_RE = /^\\(input|include|subfile)\s*\{([^}]+)\}/;
@@ -24,16 +22,6 @@ const BODY_META_CMD_RE = /^\\(title|subtitle|author|affil|address|institute|affi
 const STANDALONE_SIZE_LAYOUT_RE = /^\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|noindent|centering|raggedbottom|raggedright|raggedleft|sloppy|fussy|onecolumn|twocolumn|singlespacing|onehalfspacing|doublespacing|begingroup|endgroup)\s*$/;
 const STRUCTURAL_STANDALONE_RE = /^\\(?:maketitle|tableofcontents|listoffigures|listoftables|appendix|FloatBarrier|clearpage|cleardoublepage|newpage|pagebreak|smallskip|medskip|bigskip|vspace|hspace|label|setlength|setcounter|renewcommand|newcommand|providecommand|def|captionsetup|bibliographystyle|journal|abstracttitle|keywordtitle)\b/;
 const SUBTLE_STRUCTURAL_RE = /^\\(?:maketitle|FloatBarrier|clearpage|cleardoublepage|newpage|pagebreak|noindent|smallskip|medskip|bigskip|vspace|hspace|label|setlength|setcounter|captionsetup|centering|bibliographystyle|journal|abstracttitle|keywordtitle|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|raggedbottom|raggedright|raggedleft|sloppy|fussy|onecolumn|twocolumn|singlespacing|onehalfspacing|doublespacing|begingroup|endgroup|appendix)\b/;
-const EN_ABBREV_RE = /(?:^|[\s(\[“"'])(?:Fig|Figs|Eq|Eqs|Ref|Refs|Sec|Secs|Tab|Tabs|Table|Dr|Mr|Mrs|Ms|Prof|Jr|Sr|vs|etc|e\.g|i\.e|al|No|Vol|pp|cf|resp|approx|Ch|Inc|Ltd|[A-Z])\.$/;
-
-export function findUnescapedPercent(line) {
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === '\\') { i++; continue; }
-    if (line[i] === '%') return i;
-  }
-  return -1;
-}
-
 // Match balanced `{...}` starting at `openIdx` (where source[openIdx] === '{').
 export function findBalancedBrace(source, openIdx) {
   if (source[openIdx] !== '{') return -1;
@@ -161,11 +149,7 @@ export function parseTablePreview(raw) {
   const endIdx = raw.lastIndexOf(`\\end{${env}}`);
   if (endIdx < pos) return null;
   let body = raw.slice(pos, endIdx);
-  // Strip comments per line
-  body = body.split('\n').map(l => {
-    const p = findUnescapedPercent(l);
-    return p >= 0 ? l.slice(0, p) : l;
-  }).join('\n');
+  body = body.split('\n').map(beforeComment).join('\n');
   // Strip longtable header/footer control macros
   body = body.replace(/\\(?:endfirsthead|endhead|endfoot|endlastfoot|hline|toprule|midrule|bottomrule|cline\{[^}]*\}|cmidrule(?:\([^)]*\))?\{[^}]*\}|addlinespace(?:\[[^\]]*\])?|caption\*?\{[^}]*\})/g, '');
 
@@ -375,17 +359,8 @@ export function parseLatexBlocks(source) {
   let nextId = 1;
   const pushBlock = block => { blocks.push({id: 'b' + (nextId++), dirty: false, deleted: false, editedRaw: null, ...block}); };
 
-  // Locate \begin{document} and \end{document}
-  let docLineIdx = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const pct = findUnescapedPercent(lines[i].text);
-    const code = pct >= 0 ? lines[i].text.slice(0, pct) : lines[i].text;
-    if (/\\begin\s*\{document\}/.test(code)) { docLineIdx = i; break; }
-  }
-
-  let bodyStartLine = 0;
-  let bodyEndLine = lines.length;
-
+  const {start: docLineIdx, end: bodyEndLine} = documentBounds(lines);
+  const bodyStartLine = docLineIdx + 1;
   if (docLineIdx >= 0) {
     // Check for top-level \title, \subtitle, \author, \affil, \address, \affiliation in preamble
     const preambleEnd = lines[docLineIdx].start;
@@ -423,12 +398,6 @@ export function parseLatexBlocks(source) {
         outerEnd: meta.cmdEnd,
         raw: meta.inner,
       });
-    }
-    bodyStartLine = docLineIdx + 1;
-    for (let i = lines.length - 1; i > docLineIdx; i--) {
-      const pct = findUnescapedPercent(lines[i].text);
-      const code = pct >= 0 ? lines[i].text.slice(0, pct) : lines[i].text;
-      if (/\\end\s*\{document\}/.test(code)) { bodyEndLine = i; break; }
     }
   }
 
@@ -803,8 +772,7 @@ export function parseLatexBlocks(source) {
         // Fold an immediately following standalone \label{...} line into the heading metadata so it doesn't clutter as a raw block.
         if (lastHeading && !lastHeading.label && i + 1 < bodyEndLine) {
           const nextLine = lines[i + 1];
-          const nextPct = findUnescapedPercent(nextLine.text);
-          const nextCode = (nextPct >= 0 ? nextLine.text.slice(0, nextPct) : nextLine.text).trim();
+          const nextCode = beforeComment(nextLine.text).trim();
           const nextLabelM = /^\\label\s*\{([^}]+)\}\s*$/.exec(nextCode);
           if (nextLabelM) {
             lastHeading.label = nextLabelM[1].trim();
@@ -914,9 +882,13 @@ function stripLeadingStyleSwitches(str) {
 
 export function tokenizeInlineLatex(raw) {
   const tokens = [];
-  const pushText = value => {
-    if (!value) return;
-    if (tokens.at(-1)?.type === 'text') tokens.at(-1).text += value;
+  // Keep the exact spelling of visually equivalent forms (---, \ldots,
+  // indentation after a newline, etc.) when nearby prose is edited.
+  const pushText = (value, end = i + value.length) => {
+    const spelling = raw.slice(i, end);
+    const prev = tokens.at(-1);
+    if (value !== spelling) tokens.push({type: 'text', text: value, spelling});
+    else if (prev?.type === 'text' && !prev.spelling) prev.text += value;
     else tokens.push({type: 'text', text: value});
   };
   let i = 0;
@@ -939,7 +911,7 @@ export function tokenizeInlineLatex(raw) {
       while (j < len && (raw[j] === ' ' || raw[j] === '\t')) j++;
       const nextCh = raw[j] || '';
       const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}，。！？；：、（）【】《》“”‘’]/u;
-      if (prevCh && nextCh && !(cjk.test(prevCh) && cjk.test(nextCh))) pushText(' ');
+      pushText(prevCh && nextCh && !(cjk.test(prevCh) && cjk.test(nextCh)) ? ' ' : '', j);
       i = j;
       continue;
     }
@@ -966,8 +938,8 @@ export function tokenizeInlineLatex(raw) {
     }
     // En-dash / Em-dash in plain prose
     if (ch === '-' && raw[i + 1] === '-') {
-      if (raw[i + 2] === '-') { pushText('—'); i += 3; continue; }
-      pushText('–'); i += 2; continue;
+      if (raw[i + 2] === '-') { pushText('—', i + 3); i += 3; continue; }
+      pushText('–', i + 2); i += 2; continue;
     }
     // Inline math $...$
     if (ch === '$' && raw[i + 1] !== '$') {
@@ -1008,7 +980,7 @@ export function tokenizeInlineLatex(raw) {
     }
     // Escaped single-char literals: \%, \&, \_, \#, \$, \{, \}
     if (ch === '\\' && i + 1 < len && Object.hasOwn(INLINE_ESCAPES, raw[i + 1])) {
-      pushText(INLINE_ESCAPES[raw[i + 1]]);
+      pushText(INLINE_ESCAPES[raw[i + 1]], i + 2);
       i += 2;
       continue;
     }
@@ -1057,8 +1029,8 @@ export function tokenizeInlineLatex(raw) {
           end = close + 1;
         }
         const tex = raw.slice(i, end);
-        if (name === 'textdegree') { pushText('°'); i = end; continue; }
-        if (name === 'dots' || name === 'ldots') { pushText('…'); i = end; continue; }
+        if (name === 'textdegree') { pushText('°', end); i = end; continue; }
+        if (name === 'dots' || name === 'ldots') { pushText('…', end); i = end; continue; }
         if (name === 'footnote' && args.length) {
           tokens.push({type: 'footnote', tex, inner: args[0]});
         } else {
@@ -1101,133 +1073,104 @@ export function escapeLatexProseText(text) {
 export function formatEditedParagraph(latex, keepOneSentencePerLine = false) {
   const clean = latex.replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').trim();
   if (!keepOneSentencePerLine || !clean) return clean;
-  // Split at sentence-ending punctuation outside math/braces/brackets
-  const out = [];
-  let start = 0, brace = 0, bracket = 0, cnParen = 0, inDollar = false, inParenMath = false;
-  const len = clean.length;
-  const flush = end => {
-    const piece = clean.slice(start, end).trim();
-    if (piece) out.push(piece);
-    start = end;
-    while (start < len && (clean[start] === ' ' || clean[start] === '\t')) start++;
-  };
-  const consumeAttached = pos => {
-    for (;;) {
-      const m = /^(?:~)?\\(?:cite|citep|citet|ref|eqref|label|footnote)\*?(?:\[[^\]]*\])*(?:\{[^{}]*\})+/.exec(clean.slice(pos));
-      if (!m) break;
-      pos += m[0].length;
-    }
-    return pos;
-  };
-  for (let i = 0; i < len; i++) {
-    const ch = clean[i], next = clean[i + 1];
-    if (ch === '\\') {
-      if (next === '(' && !inDollar) { inParenMath = true; i++; continue; }
-      if (next === ')' && inParenMath) { inParenMath = false; i++; continue; }
-      i++; continue;
-    }
-    if (ch === '$' && !inParenMath) {
-      if (next === '$') { i++; continue; }
-      inDollar = !inDollar; continue;
-    }
-    if (inDollar || inParenMath) continue;
-    if (ch === '{') { brace++; continue; }
-    if (ch === '}') { brace = Math.max(0, brace - 1); continue; }
-    if (brace > 0) continue;
-    if (ch === '[') { bracket++; continue; }
-    if (ch === ']') { bracket = Math.max(0, bracket - 1); continue; }
-    if (ch === '（') { cnParen++; continue; }
-    if (ch === '）') { cnParen = Math.max(0, cnParen - 1); continue; }
-    if (bracket > 0 || cnParen > 0) continue;
-    if (ch === '。' || ch === '！' || ch === '？') {
-      let end = i + 1;
-      while (end < len && /[”’」』》）\)\]"']/.test(clean[end])) end++;
-      end = consumeAttached(end);
-      while (end < len && /[”’」』》）\)]/.test(clean[end])) end++;
-      if (clean.slice(end).trim()) { flush(end); i = start - 1; }
-      continue;
-    }
-    if ((ch === '.' || ch === '!' || ch === '?') && clean[i + 1] !== '.' && clean[i - 1] !== '.') {
-      if (ch === '.' && /\d/.test(clean[i - 1] || '') && /\d/.test(clean[i + 1] || '')) continue;
-      if (ch === '.' && EN_ABBREV_RE.test(clean.slice(Math.max(0, i - 16), i + 1))) continue;
-      let end = i + 1;
-      while (end < len && /["'”’\)\]]/.test(clean[end])) end++;
-      end = consumeAttached(end);
-      let ws = end;
-      while (ws < len && (clean[ws] === ' ' || clean[ws] === '\t')) ws++;
-      if (ws > end && ws < len && /[A-Z0-9$\\"“‘`(（\p{Script=Han}]/u.test(clean[ws])) {
-        flush(end); i = start - 1;
-      }
-    }
-  }
-  const tail = clean.slice(start).trim();
-  if (tail) out.push(tail);
-  return out.join('\n');
+  return splitLatexSentences(clean, false).join('\n');
 }
 
 // =========================================================================
 // Lossless Patch Assembler: untouched regions copy verbatim from `source`!
 // =========================================================================
 
-export function assembleLatexSource(source, blocks) {
-  const text = String(source || '').replace(/\r\n?/g, '\n');
+export function blockChanges(block) {
+  if (block.deleted || block.inserted) return [block];
+  if (block.dirty && block.editedRaw != null && block.editedRaw !== block.raw) return [block];
+  const cap = block.caption;
+  if (cap?.dirty && cap.editedInner != null && cap.editedInner !== cap.inner) return [cap];
+  return block.items?.filter(item => item.dirty && item.editedRaw != null && item.editedRaw !== item.raw) ?? [];
+}
+
+// Keep the editor's choice of occurrence if several phrases read identically.
+// If a change crosses a TeX grouping boundary, refine the actual serialized
+// result instead. Only use offsets that reproduce the patch byte for byte.
+function inlineEdits(raw, text, track) {
+  if (track) {
+    const edits = [];
+    let pos = 0;
+    for (const op of diffUnits(track.baseline, track.current)) {
+      const part = serializeUnitsToLatex(op.units);
+      if (op.op === 'added') {
+        const previous = edits.at(-1);
+        if (previous && previous.end === pos) previous.text += part;
+        else edits.push({start: pos, end: pos, text: part});
+      } else {
+        if (op.op === 'deleted') edits.push({start: pos, end: pos + part.length, text: ''});
+        pos += part.length;
+      }
+    }
+    const splitsWord = i => /[A-Za-z0-9]/.test(raw[i - 1] || '') && /[A-Za-z0-9]/.test(raw[i] || '');
+    if (pos === raw.length && !edits.some(e => splitsWord(e.start) || splitsWord(e.end))
+        && applyEdits(raw, edits) === text) return edits;
+  }
+  return textEdits(raw, text);
+}
+
+export function sourceEdits(source, blocks, tracks) {
   const patches = [];
-  for (const b of blocks) {
-    if (b.deleted) {
-      if (b.start < b.end) patches.push({start: b.start, end: b.end, latex: '', deleteBlock: true});
-      continue;
-    }
-    if (b.inserted) {
-      const body = (b.editedRaw ?? b.raw ?? '').trim();
-      if (!body) continue;
-      const sep = b.separatorBefore ?? '\n\n';
-      patches.push({start: b.start, end: b.start, latex: sep + body, inserted: true});
-      continue;
-    }
-    // Check sub-edits on figure/table captions or list items if block itself wasn't raw-edited
-    if (b.dirty && b.editedRaw !== null && b.editedRaw !== b.raw) {
-      patches.push({start: b.start, end: b.end, latex: b.editedRaw});
-    } else if (b.caption?.dirty && b.caption.editedInner !== null && b.caption.editedInner !== b.caption.inner) {
-      patches.push({start: b.caption.innerStart, end: b.caption.innerEnd, latex: b.caption.editedInner});
-    } else if ((b.kind === 'list' || b.kind === 'bibliography') && b.items?.some(it => it.dirty && it.editedRaw !== null && it.editedRaw !== it.raw)) {
-      for (const it of b.items) {
-        if (it.dirty && it.editedRaw !== null && it.editedRaw !== it.raw) {
-          patches.push({start: it.start, end: it.end, latex: it.editedRaw});
+  for (const [index, b] of blocks.entries()) {
+    for (const target of blockChanges(b)) {
+      if (b.deleted) {
+        if (b.start >= b.end) continue;
+        const previous = blocks[index - 1];
+        if (previous?.kind === 'paragraph' && previous.end <= b.start && !source.slice(previous.end, b.start).trim()) {
+          patches.push({start: previous.end, end: b.end, text: ''});
+          continue;
+        }
+        let end = b.end;
+        while (source[end] === ' ' || source[end] === '\t') end++;
+        if (source[end] === '\n') end++;
+        if (source[end] === '\n') end++;
+        patches.push({start: b.start, end, text: ''});
+      } else if (b.inserted) {
+        const body = (b.editedRaw ?? b.raw ?? '').trim();
+        if (body) patches.push({start: b.start, end: b.start, text: (b.separatorBefore ?? '\n\n') + body});
+      } else {
+        const caption = target === b.caption;
+        const start = caption ? target.innerStart : target.start;
+        const end = caption ? target.innerEnd : target.end;
+        const text = caption ? target.editedInner : target.editedRaw;
+        if (!tracks) patches.push({start, end, text});
+        else for (const edit of inlineEdits(source.slice(start, end), text, tracks.get(target))) {
+          patches.push({start: start + edit.start, end: start + edit.end, text: edit.text});
         }
       }
     }
   }
-  if (!patches.length) return text;
-  // Sort by start offset, preserving insertion order at identical offsets
-  const ordered = patches.map((p, idx) => ({...p, idx}))
-    .sort((a, b) => a.start - b.start || a.end - b.end || a.idx - b.idx);
-
-  let out = '';
-  let cursor = 0;
-  for (const p of ordered) {
-    let {start, end, latex} = p;
-    if (p.deleteBlock) {
-      // Absorb surrounding redundant blank line so deleting a whole paragraph leaves clean spacing.
-      let re = end;
-      while (re < text.length && (text[re] === ' ' || text[re] === '\t')) re++;
-      if (text.slice(re, re + 2) === '\n\n') end = re + 2;
-      else if (text[re] === '\n') end = re + 1;
-    }
-    if (start < cursor) continue;
-    out += text.slice(cursor, start) + latex;
-    cursor = end;
+  patches.sort((a, b) => a.start - b.start || a.end - b.end);
+  const ordered = [];
+  for (const patch of patches) {
+    const last = ordered.at(-1);
+    if (last && last.start === last.end && last.start === patch.start && patch.start === patch.end) {
+      last.text += patch.text;
+    } else ordered.push(patch);
   }
-  out += text.slice(cursor);
-  return out;
+  return ordered;
+}
+
+export function assembleLatexSource(source, blocks) {
+  const text = String(source || '').replace(/\r\n?/g, '\n');
+  return applyEdits(text, sourceEdits(text, blocks));
 }
 
 // =========================================================================
 // Word-Style Track Changes Unit Model (Inline Char + Atomic Chip Diffing)
 // =========================================================================
 
-const unitGraphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+// Private metadata never becomes executable TeX via a custom clipboard payload.
+const spelling = Symbol('spelling');
+const group = Symbol('group');
+const gap = Symbol('gap');
+const fmtCmd = {strong: 'textbf', em: 'emph', code: 'texttt', u: 'underline'};
 
-function unitSame(a, b) {
+export function unitSame(a, b) {
   if (a.type !== b.type) return false;
   if ((a.fmt || '') !== (b.fmt || '')) return false;
   if (a.type === 'char') return a.ch === b.ch;
@@ -1241,225 +1184,118 @@ export function unitsEqual(a, b) {
 }
 
 export function tokensToUnits(tokens, fmt = '') {
-  const out = [];
-  for (const tok of tokens || []) {
-    if (tok.type === 'text') {
-      for (const {segment} of unitGraphemes.segment(tok.text)) {
-        out.push({type: 'char', ch: segment, fmt});
+  const units = [];
+  let pending = '';
+  function append(unit, groups) {
+    if (groups.length) unit[group] = groups;
+    if (pending) unit[gap] = pending;
+    pending = '';
+    units.push(unit);
+  }
+  function visit(list, style, groups) {
+    for (const tok of list) {
+      if (tok.type === 'text') {
+        if (!tok.text) pending += tok.spelling || '';
+        for (const {segment} of graphemes.segment(tok.text)) {
+          const unit = {type: 'char', ch: segment, fmt: style};
+          if (tok.spelling || /[\\{}%$&#_^]/.test(segment)) unit[spelling] = tok.spelling || segment;
+          append(unit, groups);
+        }
+      } else if (tok.type === 'format') {
+        const next = {textbf: 'strong', texttt: 'code', underline: 'u'}[tok.cmd] || 'em';
+        visit(tok.children, next, [...groups, {cmd: tok.cmd, fmt: next}]);
+      } else {
+        const {type, ...props} = tok;
+        append({type: 'chip', chipKind: type, ...props, fmt: style}, groups);
       }
-    } else if (tok.type === 'format') {
-      const nextFmt = tok.cmd === 'textbf' ? 'strong'
-        : tok.cmd === 'texttt' ? 'code'
-          : tok.cmd === 'underline' ? 'u' : 'em';
-      out.push(...tokensToUnits(tok.children, nextFmt));
-    } else {
-      out.push({
-        type: 'chip',
-        chipKind: tok.type,
-        tex: tok.tex,
-        inner: tok.inner,
-        kind: tok.kind,
-        keys: tok.keys,
-        label: tok.label,
-        name: tok.name,
-        args: tok.args,
-        fmt,
-      });
     }
   }
-  return out;
+  visit(tokens || [], fmt, []);
+  return units;
 }
 
 export function latexToUnits(raw) {
   return tokensToUnits(tokenizeInlineLatex(String(raw || '')));
 }
 
-function unitSemanticWeight(u) {
-  if (u.type === 'chip') return 6;
-  const ch = u.ch || '';
-  if (/^[\s\p{P}\p{S}]$/u.test(ch)) return 0.5;
-  if (/^[A-Za-z0-9]$/.test(ch)) return 0.6;
-  return 1;
-}
-
-function unitsSemanticWeight(units) {
-  let w = 0;
-  for (const u of units) w += unitSemanticWeight(u);
-  return w;
-}
-
-function mergeDiffOps(rawOps) {
-  const ops = [];
-  for (const item of rawOps) {
-    if (!item?.units?.length) continue;
-    if (ops.at(-1)?.op === item.op) ops.at(-1).units.push(...item.units);
-    else ops.push({op: item.op, units: item.units.slice()});
-  }
-  if (!ops.length) return ops;
-
-  let changed = true;
-  let guard = 0;
-  while (changed && guard++ < 64) {
-    changed = false;
-    const next = [];
-    const pushOp = (op, units) => {
-      if (!units.length) return;
-      if (next.at(-1)?.op === op) next.at(-1).units.push(...units);
-      else next.push({op, units: units.slice()});
-    };
-
-    let i = 0;
-    while (i < ops.length) {
-      if (ops[i].op === 'same') {
-        pushOp('same', ops[i].units);
-        i++;
-        continue;
-      }
-      const del = [], add = [];
-      let clusterCount = 0;
-      while (i < ops.length && ops[i].op !== 'same') {
-        if (ops[i].op === 'deleted') del.push(...ops[i].units);
-        else add.push(...ops[i].units);
-        clusterCount++;
-        i++;
-      }
-      let pre = 0;
-      while (pre < del.length && pre < add.length && unitSame(del[pre], add[pre])) pre++;
-      let suf = 0;
-      while (suf < del.length - pre && suf < add.length - pre && unitSame(del[del.length - 1 - suf], add[add.length - 1 - suf])) suf++;
-
-      if (pre > 0) {
-        pushOp('same', add.slice(0, pre));
-        changed = true;
-      }
-      const midDel = del.slice(pre, del.length - suf);
-      const midAdd = add.slice(pre, add.length - suf);
-      if (midDel.length) pushOp('deleted', midDel);
-      if (midAdd.length) pushOp('added', midAdd);
-      if (suf > 0) {
-        pushOp('same', add.slice(add.length - suf));
-        changed = true;
-      }
-      if (clusterCount > 2) changed = true;
-    }
-    ops.length = 0;
-    ops.push(...next);
-  }
-  return ops;
-}
-
-function cleanupSemanticOps(rawOps) {
-  let ops = mergeDiffOps(rawOps);
-  if (ops.length < 3) return ops;
-
-  const MAX_ABSORB_WEIGHT = 4;
-  let changed = true;
-  let guard = 0;
-  while (changed && guard++ < 128) {
-    changed = false;
-    const equalities = [];
-    let wDel1 = 0, wAdd1 = 0, wDel2 = 0, wAdd2 = 0;
-
-    for (let i = 0; i < ops.length; i++) {
-      const cur = ops[i];
-      if (cur.op === 'same') {
-        equalities.push(i);
-        wDel1 = wDel2;
-        wAdd1 = wAdd2;
-        wDel2 = 0;
-        wAdd2 = 0;
-      } else {
-        if (cur.op === 'deleted') wDel2 += unitsSemanticWeight(cur.units);
-        else wAdd2 += unitsSemanticWeight(cur.units);
-
-        const lastEqIdx = equalities.at(-1);
-        if (lastEqIdx !== undefined && (wDel1 > 0 || wAdd1 > 0) && (wDel2 > 0 || wAdd2 > 0)) {
-          const eqUnits = ops[lastEqIdx].units;
-          const hasChip = eqUnits.some(u => u.type === 'chip');
-          const wEq = hasChip ? Infinity : unitsSemanticWeight(eqUnits);
-          if (wEq <= MAX_ABSORB_WEIGHT && wEq <= Math.max(wDel1, wAdd1) && wEq <= Math.max(wDel2, wAdd2)) {
-            ops.splice(lastEqIdx, 1,
-              {op: 'deleted', units: eqUnits.slice()},
-              {op: 'added', units: eqUnits.slice()},
-            );
-            changed = true;
-            ops = mergeDiffOps(ops);
-            break;
-          }
-        }
-      }
-    }
-  }
-  return ops;
-}
+// Only the gaps between surviving original units have to be compared. Keeping
+// those identities is essential when deleting one of two identical sentences.
+const key = u => (u.fmt || '') + '\0' + (u.type === 'char' ? 't' + u.ch : 'c' + u.chipKind + '\0' + u.tex);
 
 export function diffUnits(original, current) {
-  const a = original || [], b = current || [];
-  let first = 0, tail = 0;
-  while (first < a.length && first < b.length && unitSame(a[first], b[first])) first++;
-  while (tail < a.length - first && tail < b.length - first && unitSame(a[a.length - 1 - tail], b[b.length - 1 - tail])) tail++;
-
+  if (unitsEqual(original, current)) return original.length ? [{op: 'same', units: original}] : [];
+  const positions = new Map(original.map((u, i) => [u, i]));
   const ops = [];
-  const push = (op, unit) => {
-    if (ops.at(-1)?.op === op) ops.at(-1).units.push(unit);
-    else ops.push({op, units: [unit]});
-  };
-
-  for (let i = 0; i < first; i++) push('same', a[i]);
-
-  const x = a.slice(first, a.length - tail);
-  const y = b.slice(first, b.length - tail);
-  if (x.length && y.length && x.length * y.length <= 160000) {
-    const stride = y.length + 1;
-    const dp = new Uint16Array((x.length + 1) * stride);
-    for (let i = x.length - 1; i >= 0; i--) {
-      for (let j = y.length - 1; j >= 0; j--) {
-        dp[i * stride + j] = unitSame(x[i], y[j])
-          ? 1 + dp[(i + 1) * stride + j + 1]
-          : Math.max(dp[(i + 1) * stride + j], dp[i * stride + j + 1]);
-      }
+  let old = 0, now = 0, sameStart = 0;
+  const push = (op, units) => { if (units.length) ops.push({op, units}); };
+  function compare(end, to) {
+    if (old === end && now === to) return;
+    const a = original.slice(old, end), b = current.slice(now, to);
+    for (const edit of diffRanges(a.map(key), b.map(key))) {
+      push('same', original.slice(sameStart, old + edit.start));
+      push('deleted', a.slice(edit.start, edit.end));
+      push('added', b.slice(edit.from, edit.to));
+      sameStart = old + edit.end;
     }
-    for (let i = 0, j = 0; i < x.length || j < y.length;) {
-      if (i < x.length && j < y.length && unitSame(x[i], y[j])) {
-        push('same', y[j]);
-        i++; j++;
-      } else if (i < x.length && (j === y.length || dp[(i + 1) * stride + j] >= dp[i * stride + j + 1])) {
-        push('deleted', x[i++]);
-      } else {
-        push('added', y[j++]);
-      }
-    }
-  } else {
-    for (const u of x) push('deleted', u);
-    for (const u of y) push('added', u);
   }
+  for (let i = 0; i < current.length; i++) {
+    const pos = positions.get(current[i]);
+    if (pos === undefined || pos < old) continue;
+    compare(pos, i);
+    old = pos + 1;
+    now = i + 1;
+  }
+  compare(original.length, current.length);
+  push('same', original.slice(sameStart));
+  return ops;
+}
 
-  for (let i = b.length - tail; i < b.length; i++) push('same', b[i]);
-  return cleanupSemanticOps(ops);
+// DOM input (including IME composition) creates new text nodes. Restore the
+// untouched sides using the actual selection, not a guess based on repeated text.
+export function retainUnits(previous, next, selection) {
+  let start = 0, end = 0;
+  const prefix = selection?.start ?? previous.length;
+  const suffix = previous.length - (selection?.end ?? 0);
+  while (start < prefix && start < next.length && unitSame(previous[start], next[start])) {
+    next[start] = previous[start];
+    start++;
+  }
+  while (end < suffix && end < previous.length - start && end < next.length - start
+      && unitSame(previous.at(-1 - end), next.at(-1 - end))) {
+    next[next.length - 1 - end] = previous.at(-1 - end);
+    end++;
+  }
+  return next;
 }
 
 export function serializeUnitsToLatex(units) {
-  const fmtCmd = {strong: 'textbf', em: 'emph', code: 'texttt', u: 'underline'};
-  let out = '';
-  let i = 0;
-  while (i < units.length) {
-    const fmt = units[i].fmt || '';
-    let inner = '';
-    while (i < units.length && (units[i].fmt || '') === fmt) {
-      if (units[i].type === 'chip') {
-        inner += units[i].tex;
-        i++;
-      } else {
-        let buf = '';
-        while (i < units.length && units[i].type === 'char' && (units[i].fmt || '') === fmt) {
-          buf += units[i].ch;
-          i++;
-        }
-        inner += escapeLatexProseText(buf);
-      }
+  let out = '', open = [], comment = false;
+  const close = n => {
+    out += '}'.repeat(open.length - n);
+    open = open.slice(0, n);
+  };
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i], fmt = u.fmt || '';
+    // Newly typed text inherits the surrounding TeX wrapper, including nested
+    // formats and the distinction between \textit and \emph.
+    let groups = u[group];
+    if (groups?.at(-1).fmt !== fmt) {
+      const next = units[i + 1]?.[group];
+      groups = !fmt || !Object.hasOwn(fmtCmd, fmt) ? []
+        : open.at(-1)?.fmt === fmt ? open
+          : next?.at(-1).fmt === fmt ? next : [{cmd: fmtCmd[fmt], fmt}];
     }
-    if (fmt && fmtCmd[fmt] && inner) out += `\\${fmtCmd[fmt]}{${inner}}`;
-    else out += inner;
+    let n = 0;
+    while (n < open.length && n < groups.length && open[n] === groups[n]) n++;
+    close(n);
+    const space = u[gap] || '';
+    if (comment && !space.includes('\n')) out += '\n';
+    if (i) out += space;
+    for (; n < groups.length; n++) out += '\\' + groups[n].cmd + '{';
+    open = groups;
+    out += u.type === 'chip' ? u.tex : u[spelling] ?? escapeLatexProseText(u.ch);
+    comment = u.chipKind === 'comment';
   }
+  close(0);
   return out;
 }

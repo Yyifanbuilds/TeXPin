@@ -1,3 +1,5 @@
+import {pushDraft} from './editor/merge.mjs';
+import {documentBounds, findUnescapedPercent, splitLatexSentences} from './editor/prose.mjs';
 import {mountReviewUi} from './review-ui.mjs';
 
 const prefix='/__paperpdf/';
@@ -63,16 +65,8 @@ const RAW_TEX_ENVS=new Set([
   'comment','filecontents','filecontents*','thebibliography','algorithm','algorithmic','algorithm2e',
 ]);
 const STRUCTURAL_LINE_RE=/^\s*\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph|title|author|affil|maketitle|appendix|bibliography|bibliographystyle|input|include|label|caption|captionsetup|centering|includegraphics|FloatBarrier|clearpage|cleardoublepage|newpage|pagebreak|par|smallskip|medskip|bigskip|vspace|hspace|renewcommand|newcommand|providecommand|def|setlength|setcounter|item|hline|toprule|midrule|bottomrule|multicolumn|parbox|tableofcontents|listoffigures|listoftables)\b/;
-const EN_ABBREV_RE=/(?:^|[\s(\[“"'])(?:Fig|Figs|Eq|Eqs|Ref|Refs|Sec|Secs|Tab|Tabs|Table|Dr|Mr|Mrs|Ms|Prof|Jr|Sr|vs|etc|e\.g|i\.e|al|No|Vol|pp|cf|resp|approx|Ch|Inc|Ltd|[A-Z])\.$/;
 const CJK_JOIN_RE=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}，。！？；：、（）【】《》“”‘’「」『』—…]/u;
 
-function findUnescapedPercent(line){
-  for(let i=0;i<line.length;i++){
-    if(line[i]==='\\'){i++;continue;}
-    if(line[i]==='%')return i;
-  }
-  return -1;
-}
 function joinProseLines(lines){
   let out='';
   for(const raw of lines){
@@ -86,89 +80,11 @@ function joinProseLines(lines){
   }
   return out;
 }
-function consumeAttachedMacros(text,i){
-  let pos=i;
-  for(;;){
-    const rest=text.slice(pos);
-    const m=/^(?:~)?\\(?:cite|citep|citet|ref|eqref|label|footnote)\*?(?:\[[^\]]*\])*(?:\{[^{}]*\})+/.exec(rest);
-    if(!m)break;
-    pos+=m[0].length;
-  }
-  return pos;
-}
-function splitLatexSentences(paragraph){
-  const result=[];
-  let start=0,brace=0,bracket=0,cnParen=0,inDollar=false,inParenMath=false;
-  const len=paragraph.length;
-  const flush=end=>{
-    const piece=paragraph.slice(start,end).trim();
-    if(piece)result.push(piece);
-    start=end;
-    while(start<len&&(paragraph[start]===' '||paragraph[start]==='\t'))start++;
-  };
-  for(let i=0;i<len;i++){
-    const ch=paragraph[i],next=paragraph[i+1];
-    if(ch==='\\'){
-      if(next==='('&&!inDollar){inParenMath=true;i++;continue;}
-      if(next===')'&&inParenMath){inParenMath=false;i++;continue;}
-      i++;continue;
-    }
-    if(ch==='$'&&!inParenMath){
-      if(next==='$'){i++;continue;}
-      inDollar=!inDollar;continue;
-    }
-    if(inDollar||inParenMath)continue;
-    if(ch==='{'){brace++;continue;}
-    if(ch==='}'){brace=Math.max(0,brace-1);continue;}
-    if(brace>0)continue;
-    if(ch==='['){bracket++;continue;}
-    if(ch===']'){bracket=Math.max(0,bracket-1);continue;}
-    if(ch==='（'){cnParen++;continue;}
-    if(ch==='）'){cnParen=Math.max(0,cnParen-1);continue;}
-    if(bracket>0||cnParen>0)continue;
-
-    if(ch==='。'||ch==='！'||ch==='？'){
-      let end=i+1;
-      while(end<len&&/[”’」』》）\)\]"']/.test(paragraph[end]))end++;
-      if(paragraph.slice(end,end+2)==="''")end+=2;
-      end=consumeAttachedMacros(paragraph,end);
-      while(end<len&&/[”’」』》）\)]/.test(paragraph[end]))end++;
-      const remain=paragraph.slice(end).trim();
-      if(remain){flush(end);i=start-1;}
-      continue;
-    }
-    if((ch==='.'||ch==='!'||ch==='?')&&paragraph[i+1]!=='.'&&paragraph[i-1]!=='.'){
-      if(ch==='.'&&/\d/.test(paragraph[i-1]||'')&&/\d/.test(paragraph[i+1]||''))continue;
-      if(ch==='.'&&EN_ABBREV_RE.test(paragraph.slice(Math.max(0,i-16),i+1)))continue;
-      let end=i+1;
-      while(end<len&&/["'”’\)\]]/.test(paragraph[end]))end++;
-      if(paragraph.slice(end,end+2)==="''")end+=2;
-      end=consumeAttachedMacros(paragraph,end);
-      let ws=end;
-      while(ws<len&&(paragraph[ws]===' '||paragraph[ws]==='\t'))ws++;
-      if(ws>end&&ws<len&&/[A-Z0-9$\\"“‘`(（\p{Script=Han}]/u.test(paragraph[ws])){
-        flush(end);i=start-1;
-      }
-    }
-  }
-  const tail=paragraph.slice(start).trim();
-  if(tail)result.push(tail);
-  return result;
-}
-
 export function tidyLatexSource(source){
   const text=String(source||'').replace(/\r\n?/g,'\n');
   const lines=text.split('\n');
-  const docStart=lines.findIndex(line=>{
-    const code=findUnescapedPercent(line)>=0?line.slice(0,findUnescapedPercent(line)):line;
-    return /\\begin\s*\{document\}/.test(code);
-  });
+  const {start:docStart,end:docEnd}=documentBounds(lines);
   if(docStart<0)return text;
-  let docEnd=lines.length;
-  for(let i=lines.length-1;i>docStart;i--){
-    const code=findUnescapedPercent(lines[i])>=0?lines[i].slice(0,findUnescapedPercent(lines[i])):lines[i];
-    if(/\\end\s*\{document\}/.test(code)){docEnd=i;break;}
-  }
 
   const out=lines.slice(0,docStart+1);
   const rawStack=[];
@@ -332,7 +248,7 @@ export function startPaperWorkbench(hooks) {
       for(let attempt=0;attempt<35;attempt++){
         const state=await control('ide-status',{id:incoming.id});
         if(state.state==='done'){
-          if(!state.ok)throw new Error(state.message);
+          if(!state.ok)throw Object.assign(new Error(state.message),{code:state.code});
           return state.message;
         }
         await new Promise(resolve=>setTimeout(resolve,800));
@@ -392,17 +308,29 @@ export function startPaperWorkbench(hooks) {
     finally{tidyBtn.disabled=false;}
   };
 
-  globalThis.paperPdfPushAndRefresh=async({path,before,after})=>{
-    if(!active||opening||nativeBusy||pushing)throw new Error('请等当前操作结束。');
-    if(!hooks.settleDraft())throw new Error('请先保存当前批注，再推送编辑。');
+  globalThis.paperPdfPushAndRefresh=async(snapshot,{resolve,committed})=>{
+    if(!active||pushing)throw new Error('请等当前操作结束。草稿已保留。');
     pushing=true;
     try{
-      await flush(true);
-      if(before!==after){
-        say(await ide('push-source',{path,before,after}));
-        await performRefresh({auto:false,skipDirtyCheck:true});
+      // A source lookup or automatic refresh can start just before Ctrl+S.
+      // Keep the requested snapshot, and let the writer continue typing.
+      const deadline=Date.now()+30000;
+      while(active&&(opening||nativeBusy)&&Date.now()<deadline){
+        await new Promise(done=>setTimeout(done,80));
       }
-      return true;
+      if(!active||opening||nativeBusy)throw new Error('上一次操作还未结束，草稿已保留。请稍后再推送。');
+      if(!hooks.settleDraft())throw new Error('请先保存当前批注，再推送编辑。');
+      await flush(true);
+      const saved=await pushDraft(snapshot,{
+        read:()=>control('edit-source'),
+        write:patch=>ide('push-source',patch),
+        pause:ms=>new Promise(done=>setTimeout(done,ms)),
+        resolve,
+      });
+      if(!saved){say('已取消推送，草稿仍可编辑。');return;}
+      committed(saved);
+      say((saved.merged?'已合并最新源码并保存。':'已保存。')+(richDirty()?'后续输入保留为新修订。':''));
+      await performRefresh({skipDirtyCheck:true});
     }finally{pushing=false;}
   };
 
@@ -508,7 +436,7 @@ export function startPaperWorkbench(hooks) {
       opening=true;
       if(saving)await saving;
       await control('draft',{draft:draft()});
-      lock(auto
+      if(!globalThis.paperPdfRichMode?.())lock(auto
         ? '检测到 '+pending+' 条批注已归档，正在自动更新 PDF…'
         : '正在用 VS Code 已保存的源码刷新 PDF…', false);
       const payload=await control('restore');
@@ -519,7 +447,7 @@ export function startPaperWorkbench(hooks) {
       announceRestore(payload, auto);
       return true;
     }catch(error){
-      if(restoring){active=false;want=true;lock('正在重新接续已保存的批注…',false);}
+      if(restoring&&!globalThis.paperPdfRichMode?.()){active=false;want=true;lock('正在重新接续已保存的批注…',false);}
       if(auto)autoRetryAfter=Date.now()+10000;
       say((auto?'自动更新 PDF 失败：':'')+error.message);
       return false;
@@ -652,7 +580,7 @@ export function startPaperWorkbench(hooks) {
   void tick();
   setInterval(tick,1350);
   setInterval(()=>{
-    if(active&&!opening&&!pushing&&!richDirty())void hooks.sync();
+    if(active&&!opening&&!pushing)void hooks.sync();
   },2200);
   document.addEventListener('visibilitychange',()=>{
     if(active&&!opening){

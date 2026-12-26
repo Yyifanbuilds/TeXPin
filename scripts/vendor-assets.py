@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 import tarfile
 from urllib.request import urlopen
 
-ROOT = Path(__file__).resolve().parent / "vendor"
+ROOT = Path(__file__).resolve().parents[1] / "vendor"
 PACKAGES = (
     ("pdfjs-dist", "6.3.289", "ZHjSVpDa3D6izMq8/04lvkhkATUmL9px6ChPaXc1k6nU2Mrhlg1/7F0bdUqCwUjw3NsPTfPZsMDUU6ZIcRaeQw==", "pdfjs", {
         "build/pdf.mjs": "build/pdf.mjs", "build/pdf.worker.mjs": "build/pdf.worker.mjs",

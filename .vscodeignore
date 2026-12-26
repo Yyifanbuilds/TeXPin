@@ -4,9 +4,7 @@ __pycache__/**
 .git/**
 node_modules/**
 *.log
-native/**
-build-native.ps1
-vendor-assets.py
+scripts/**
 
 docs/**
 .gitignore

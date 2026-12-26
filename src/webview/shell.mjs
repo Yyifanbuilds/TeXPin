@@ -6,7 +6,7 @@ import {createPdfComparison,keyName} from './review-ui.mjs';
 import {mountZoomDial,mountOutline,centerPdfHorizontally,keepPdfCentered,createRightDoubleClickRouter} from './navigation.mjs';
 import {mountBoxSelection,mountSmoothTextSelection,pdfPoint,rectLocation,resolveSelection,selectedText} from './selection.mjs';
 import {mountNotes} from './draft-hooks.mjs';
-import {mountRichEditor} from './rich-editor.mjs';
+import {mountRichEditor} from './editor/rich-editor.mjs';
 
 const $=id=>document.getElementById(id);
 const normalizePath=value=>String(value||'').replaceAll('\\','/').toLowerCase();
@@ -15,12 +15,11 @@ const cap=(x,a,b)=>Math.max(a,Math.min(b,x));
 const preview=$('preview'), richHost=$('rich-editor'), fileMenu=$('file-menu'),settings=$('settings-menu'), status=$('status');
 const modeSwitch=$('right-mode-switch'), modePdfBtn=$('mode-pdf-btn'), modeRichBtn=$('mode-rich-btn'), richSaveBtn=$('rich-save-btn');
 const engine=$('tex-engine'), markdown=$('markdown-preview'), previewMode=$('markdown-pdf-toggle'),log=$('log');
-const parent=preview.parentElement, compile=$('compile'), paper=$('pdf-paper'), style=$('outline-style');
+const compile=$('compile'), paper=$('pdf-paper'), style=$('outline-style');
 const outlineNode=$('pdf-outline'), panButton=$('pan-mode'), syncMarks=new Set();
 const defaults={theme:'paper-white','outline-style':'wheel',language:'system','pdf-paper':'original',
   'editor-mode':'default','source-font-size':'14','forward-shortcut':'Ctrl+E','pdf-box-auto-comment':'on','auto-save':'off','auto-compile':'on','miktex-install':'off',
-  'note-key':'Ctrl+Shift+Z','save-key':'Enter','mode-key':'Ctrl+Shift+Z','rich-font-scale':'100',
-  'ai-clients':'codex,antigravity','ai-key-codex':'Ctrl+Shift+Z','ai-key-antigravity':'Ctrl+Shift+X','ai-key-claude':'Alt+K','ai-key-copilot':'Ctrl+L'};
+  'rich-font-scale':'100'};
 const LEGACY_THEMES={
   eclipse:'paper-white',idea:'paper-white',neo:'paper-white','base16-light':'paper-white',
   'solarized-light':'warm-ivory',
@@ -450,7 +449,8 @@ function schedulePendingEditPins(immediate=false){
   }
 }
 async function refreshPendingEditPins(){
-  if(!richEditor||!model?.sync||!pdfBuild||pdfBuild!==model.pdf_revision)return;
+  if(!richEditor||richSaving||conf||loading||compiling||!model?.sync||!pdfBuild||pdfBuild!==model.pdf_revision)return;
+  if(richMode&&!compare?.isOpen())return;
   const revs=richEditor.getPendingRevisions().filter(r=>r.hasPdfBox);
   if(!revs.length){
     pendingEditBoxes=[];pendingEditStamp='';queuePaint();return;
@@ -462,11 +462,20 @@ async function refreshPendingEditPins(){
   }
   const epoch=++pendingEditEpoch;
   const revision=pdfBuild;
-  const resolved=await Promise.all(revs.map(async rev=>{
-    const box=await locateRevisionBox(rev,revision);
-    return box?{...rev,box}:null;
-  }));
-  if(epoch!==pendingEditEpoch||revision!==pdfBuild)return;
+  // Each lookup may start SyncTeX. Bound the number in flight and stop
+  // scheduling work for a preview that has already been superseded.
+  const current=()=>epoch===pendingEditEpoch&&revision===pdfBuild&&!richSaving&&!compiling&&!loading&&!conf;
+  const resolved=new Array(revs.length);
+  let next=0;
+  async function locateNext(){
+    while(current()&&next<revs.length){
+      const index=next++,rev=revs[index];
+      const box=await locateRevisionBox(rev,revision,{allowStale:true});
+      if(box)resolved[index]={...rev,box};
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(3,revs.length)},locateNext));
+  if(!current())return;
   pendingEditStamp=stamp;
   pendingEditBoxes=resolved.filter(Boolean);
   queuePaint();
@@ -550,17 +559,50 @@ function loadRichDocument(source,path,version,force=false){
   syncAnchorsCache=null;
   outline?.refresh?.();
 }
+let pushQueued=false, restorePdfScale=false;
 async function saveRichEdits(){
-  if(!richEditor||!richEditor.isDirty()||richSaving||!model)return;
-  if(!notes.settle()){message('请先保存当前批注，再推送编辑。',true);return;}
-  richSaving=true;updateRichSaveBtn(richEditor.dirtyCount());
+  if(!richEditor?.isDirty()||!model)return;
+  if(richHost.querySelector('.rich-conflicts')){
+    if(!richMode)setRightMode('rich',{skipAutoLocate:true});
+    message('请核对重叠修订，或选择稍后处理。');
+    return;
+  }
+  if(richSaving||compiling||loading){
+    pushQueued=true;
+    message('已记下推送请求，当前操作结束后继续。');
+    return;
+  }
+  richSaving=true;
+  richEditor.setSaving(true);
+  updateRichSaveBtn(richEditor.dirtyCount());
   try{
     const snap=richEditor.getSnapshot();
-    await globalThis.paperPdfPushAndRefresh?.(snap);
-    if(model)loadRichDocument(model.source,model.path,model.version,true);
-    schedulePendingEditPins(true);
-  }catch(error){message(error.message,true);}
-  finally{richSaving=false;updateRichSaveBtn(richEditor.dirtyCount());}
+    await globalThis.paperPdfPushAndRefresh(snap,{
+      resolve:changes=>{
+        pushQueued=false;
+        if(!richMode)setRightMode('rich',{skipAutoLocate:true});
+        return richEditor.resolveConflicts(changes);
+      },
+      committed:saved=>{
+        richEditor.acknowledge(snap,saved);
+        syncAnchorsCache=null;
+        schedulePendingEditPins(true);
+      },
+    });
+  }catch(error){pushQueued=false;message(error.message,true);}
+  finally{
+    richSaving=false;
+    richEditor.setSaving(false);
+    queuePaint();
+    updateRichSaveBtn(richEditor.dirtyCount());
+    schedulePendingEditPins();
+    resumeQueuedPush();
+  }
+}
+function resumeQueuedPush(){
+  if(!pushQueued||richSaving||compiling||loading)return;
+  pushQueued=false;
+  setTimeout(()=>void saveRichEdits(),0);
 }
 richSaveBtn.onclick=()=>void saveRichEdits();
 richEditor=mountRichEditor({
@@ -601,7 +643,7 @@ function setRightMode(next,opts={}){
     const probes=!opts.skipAutoLocate?captureTopPdfProbes(preview,viewer):[];
 
     richMode=true;
-    loadRichDocument(model.source,model.path,model.version,false);
+    if(!richSaving)loadRichDocument(model.source,model.path,model.version,false);
     updateView();
     if(!opts.skipAutoLocate)richEditor.clearPendingScroll?.();
     outline?.refresh?.();
@@ -623,9 +665,9 @@ function setRightMode(next,opts={}){
       }
 
       // Pinpoint refinement via backward SyncTeX on the topmost visible right-PDF text spans
-      if(probes.length&&model?.sync&&pdfBuild===model.pdf_revision){
+      if(probes.length&&pdfState().ready&&!richSaving&&!richEditor.isDirty()){
         void syncRequest('selection',{points:probes}).then(res=>{
-          if(epoch!==modeSwitchEpoch||!richMode)return;
+          if(epoch!==modeSwitchEpoch||!richMode||richSaving||richEditor.isDirty()||richEditor.editing())return;
           const hit=res?.results?.map(r=>r.data).find(d=>d&&normalizePath(d.path)===normalizePath(model.path)&&d.line>0);
           if(hit){
             lockSync('rich');
@@ -649,6 +691,10 @@ function setRightMode(next,opts={}){
     richMode=false;
     richEditor.closePopovers();
     updateView();
+    if(restorePdfScale&&viewer.pdfDocument){
+      restorePdfScale=false;
+      setZoom(zoom,true,null);
+    }
     outline?.refresh?.();
 
     if(!opts.skipAutoLocate&&viewer.pagesCount){
@@ -658,7 +704,7 @@ function setRightMode(next,opts={}){
       centerPdfHorizontally(preview,viewer,viewer.currentPageNumber);
       viewer.update();
 
-      if(savedTopLine>0&&model?.sync&&pdfBuild===model.pdf_revision){
+      if(savedTopLine>0&&pdfState().ready&&!richSaving){
         void boxesAt({path:model.path,line:savedTopLine},pdfBuild).then(hits=>{
           if(epoch!==modeSwitchEpoch||richMode||!hits?.length)return;
           const first=hits[0];
@@ -672,14 +718,14 @@ function setRightMode(next,opts={}){
         }).catch(()=>{});
       }
     }
+    queuePaint();
     if(richEditor.isDirty())schedulePendingEditPins(true);
-    else queuePaint();
   }
 }
 modePdfBtn.onclick=()=>setRightMode('pdf');
 modeRichBtn.onclick=()=>setRightMode('rich');
 globalThis.paperPdfRichMode=()=>richMode;
-globalThis.paperPdfRichDirty=()=>!!richEditor?.isDirty();
+globalThis.paperPdfRichDirty=()=>!!richEditor?.isDirty()||!!richEditor?.editing();
 const MIN_ZOOM=50,MAX_ZOOM=200;
 let committedZoom=100,baseFitScale=0,zoomGesture=null,wheelZoomTarget=null,wheelZoomFrame=0,wheelZoomLast=0,wheelZoomCommit=null;
 let richFontScale=cap(Math.round(Number(preferences['rich-font-scale'])||100),MIN_ZOOM,MAX_ZOOM),richFontSaveTimer=null;
@@ -1017,7 +1063,7 @@ const compareRightHandler={
 };
 const richRightHandler={
   isActive:()=>richMode&&!mdMode&&log.hidden,
-  shouldIgnore:e=>Boolean(e.target?.closest?.('.rich-toolbar,.rich-chip-popover,button,.rich-card-actions,.rich-para-del-bar')),
+  shouldIgnore:e=>Boolean(e.target?.closest?.('.rich-toolbar,.rich-chip-popover,button,.rich-card-actions,.rich-change-list,.rich-cut')),
   prepareSingle:e=>prepareRichContextMenu(e),
   onDouble:e=>{
     if(!richEditor.revealAtEvent(e))message('请右键双击富文本正文、公式或图卡以定位到源码。',true);
@@ -1041,8 +1087,8 @@ function queuePaint(){
   if(renderNotesFrame)return;
   renderNotesFrame=requestAnimationFrame(()=>{
     renderNotesFrame=0;
-    if(!model?.sync||pdfBuild!==model.pdf_revision)return;
-    notes.paint(preview,viewer,pdfBuild,true);
+    if(!model?.sync||pdfBuild!==model.pdf_revision||(richMode&&!compare?.isOpen()))return;
+    notes.paint(preview,viewer,pdfBuild,!richSaving&&!loading&&!compiling&&!conf);
     paintPendingEditPins(preview,viewer,pdfBuild);
     const side=compare.surface(pdfBuild);
     if(side){
@@ -1058,6 +1104,7 @@ compare=createPdfComparison({
   onContext:(e,pane)=>rightClickRouter.handle(e,compareRightHandler,pane),
   onPaint(pane,v){
     if(model?.sync){
+      if(richMode)queuePaint();
       notes.paint(pane,v,pdfBuild,false);
       paintPendingEditPins(pane,v,pdfBuild);
       if(richEditor?.isDirty()&&!pendingEditBoxes.length)schedulePendingEditPins(true);
@@ -1162,11 +1209,16 @@ async function showPdf(artifact,reset=false){
     if(turn!==paintGeneration){await newTask.destroy();return;}
     links.setDocument(doc);viewer.setDocument(doc);
     await viewer.firstPagePromise;
-    if(old&&!reset)viewer.currentScale=scale;else setZoom(zoom,true,null);
+    // PDF.js scrolls on scale assignment. A hidden right pane has no
+    // offsetParent, so fit it when the reader returns from rich editing.
+    restorePdfScale=preview.hidden;
+    if(!restorePdfScale){
+      if(old&&!reset)viewer.currentScale=scale;else setZoom(zoom,true,null);
+    }
     if(prior){
       const page=Math.min(doc.numPages,prior.page),current=viewer.getPageView(page-1);
       if(current&&!current.pdfPage)current.setPdfPage(await doc.getPage(page));
-      viewer.currentPageNumber=page;
+      if(!preview.hidden)viewer.currentPageNumber=page;
       await viewer.pagesPromise;
       if(!preview.hidden){keep(prior);rememberPosition();}
     }
@@ -1257,6 +1309,7 @@ function logView(show) {
 }
 function showLog(result){
   $('log-text').textContent=result.log??'';
+  $('rich-log-open').hidden=!richMode||result.ok!==false;
   const jump=$('log-jump'),where=result.error;
   jump.hidden=!where?.path;
   jump.textContent=where?.line?'定位到第 '+where.line+' 行':'';
@@ -1276,10 +1329,14 @@ async function compileProject(force,reset){
     }
     model.sync=false;
     message(result.error?.message||stateText[language][5],true);
-    logView(true);return false;
+    if(!richMode)logView(true);
+    return false;
   }catch(error) {
     model.sync=false;$('log-text').textContent=error.message;
-    message(error.message,true);logView(true);return false;
+    $('rich-log-open').hidden=!richMode;
+    message(error.message,true);
+    if(!richMode)logView(true);
+    return false;
   }finally{compiling=false;updateView();queuePaint();}
 }
 async function readProject(force=false,requested=null){
@@ -1301,23 +1358,28 @@ async function readProject(force=false,requested=null){
     }else if(model.sync&&model.pdf_revision&&!force){
       showLog(model);await showPdf(model,changed);setStatus(1);
     }else await compileProject(force,changed);
-    if(model.document_type==='latex'&&(changed||!richEditor.isDirty())){
-      loadRichDocument(model.source,model.path,model.version,changed||richSaving);
+    if(model.document_type==='latex'&&(changed||(!richEditor.isDirty()&&!richEditor.editing()))){
+      loadRichDocument(model.source,model.path,model.version,changed);
     }
     return model;
-  }finally{loading=false;updateView();queuePaint();}
+  }finally{loading=false;updateView();queuePaint();resumeQueuedPush();}
 }
 async function pollSource(){
-  if(!model||loading||polling||navigating||compiling)return;
+  if(!model||loading||polling||navigating||compiling||richSaving)return;
   polling=true;
   try{
     const next=await request('document',{include_source:false});
+    if(richSaving||loading||compiling||navigating)return;
     if(next.version===model.version&&next.project_version===model.project_version){
       if(conf){conf=false;setStatus(mdMode?3:model.sync?1:5);queuePaint();}
       return;
     }
-    if(notes.snapshot().length||notes.pending()||richEditor?.isDirty()){
-      if(!conf){conf=true;setStatus(4);}
+    if(notes.snapshot().length||notes.pending()||globalThis.paperPdfRichDirty()){
+      if(!conf){
+        conf=true;
+        if(richEditor.isDirty())message('源码已更新，可继续编辑。推送时将自动合并，重叠部分会请你核对。');
+        else setStatus(4);
+      }
       return;
     }
     await readProject();
@@ -1333,6 +1395,7 @@ compile.onclick=nativeRefresh;
 $('reload').onclick=()=>{fileMenu.hidePopover();return nativeRefresh();};
 $('pdf-download').onclick=()=>fileMenu.hidePopover();
 $('open-folder').onclick=()=>void request('open-folder',{}).catch(error=>message(error.message,true));
+$('rich-log-open').onclick=()=>logView(true);
 const logCloseBtn=$('log-close');
 if(logCloseBtn)logCloseBtn.onclick=()=>logView(false);
 $('compile-install').onclick=()=>{

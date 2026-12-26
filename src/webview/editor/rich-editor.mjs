@@ -2,23 +2,22 @@ import katex from '/vendor/katex/katex.mjs';
 import {
   parseLatexBlocks,
   tokenizeInlineLatex,
-  escapeLatexProseText,
+  retainUnits,
   formatEditedParagraph,
   assembleLatexSource,
+  blockChanges,
+  sourceEdits,
   latexToUnits,
   diffUnits,
   unitsEqual,
   serializeUnitsToLatex,
 } from './latex-blocks.mjs';
 
-const el = (tag, className = '', text = '') => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text) node.textContent = text;
-  return node;
-};
+import {applyEdits, mapOffset, textEdits, graphemes as unitGraphemes} from './diff.mjs';
+import {el, mountReview, resolveConflicts, reviewGroups} from './review.mjs';
+import {bindParagraphSelection, extractUnitsFromDom, getLogicalOffset, getLogicalSelection, setLogicalSelection,
+  wordBoundaryPrev, wordBoundaryNext, unitsToPlainText} from './positions.mjs';
 
-const unitGraphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
 const FMT_TAG = {strong: 'strong', em: 'em', code: 'code', u: 'u'};
 
 function cloneUnits(units) {
@@ -163,377 +162,6 @@ function renderKatexSafe(tex, target, displayMode = false) {
   }
 }
 
-function isDelNode(node) {
-  return node?.nodeType === Node.ELEMENT_NODE
-    && (node.tagName === 'DEL' || node.classList?.contains('rich-rev-del'));
-}
-
-function serializeInlineDom(root) {
-  let out = '';
-  for (const child of root.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) {
-      const clean = child.data.replace(/\u200b/g, '');
-      if (clean) out += escapeLatexProseText(clean);
-    } else if (child.nodeType === Node.ELEMENT_NODE) {
-      if (isDelNode(child)) continue;
-      if (child.dataset?.tex !== undefined) {
-        out += child.dataset.tex;
-      } else if (child.tagName === 'STRONG' || child.tagName === 'B') {
-        const inner = serializeInlineDom(child);
-        if (inner) out += `\\textbf{${inner}}`;
-      } else if (child.tagName === 'EM' || child.tagName === 'I') {
-        const inner = serializeInlineDom(child);
-        if (inner) out += `\\emph{${inner}}`;
-      } else if (child.tagName === 'CODE') {
-        const inner = serializeInlineDom(child);
-        if (inner) out += `\\texttt{${inner}}`;
-      } else if (child.tagName === 'U') {
-        const inner = serializeInlineDom(child);
-        if (inner) out += `\\underline{${inner}}`;
-      } else if (child.tagName === 'BR') {
-        if (!child.classList.contains('rich-caret-br')) out += ' ';
-      } else {
-        out += serializeInlineDom(child);
-      }
-    }
-  }
-  return out;
-}
-
-function extractUnitsFromDom(root, fmt = '') {
-  const out = [];
-  for (const child of root.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) {
-      const clean = child.data.replace(/[\u200b\r]/g, '').replace(/\n/g, ' ');
-      if (!clean) continue;
-      for (const {segment} of unitGraphemes.segment(clean)) {
-        out.push({type: 'char', ch: segment, fmt});
-      }
-    } else if (child.nodeType === Node.ELEMENT_NODE) {
-      if (isDelNode(child)) continue;
-      if (child.dataset?.tex !== undefined) {
-        const baseUnit = child._unit || latexToUnits(child.dataset.tex)[0] || {
-          type: 'chip',
-          chipKind: child.dataset.chipKind || 'macro',
-          tex: child.dataset.tex,
-        };
-        out.push({...baseUnit, fmt});
-      } else if (child.tagName === 'STRONG' || child.tagName === 'B') {
-        out.push(...extractUnitsFromDom(child, 'strong'));
-      } else if (child.tagName === 'EM' || child.tagName === 'I') {
-        out.push(...extractUnitsFromDom(child, 'em'));
-      } else if (child.tagName === 'CODE') {
-        out.push(...extractUnitsFromDom(child, 'code'));
-      } else if (child.tagName === 'U') {
-        out.push(...extractUnitsFromDom(child, 'u'));
-      } else if (child.tagName === 'BR') {
-        continue;
-      } else {
-        out.push(...extractUnitsFromDom(child, fmt));
-      }
-    }
-  }
-  return out;
-}
-
-function countLiveUnitsInNode(node) {
-  if (node.nodeType === Node.TEXT_NODE) {
-    const clean = node.data.replace(/[\u200b\r]/g, '');
-    if (!clean) return 0;
-    let n = 0;
-    for (const _ of unitGraphemes.segment(clean)) n++;
-    return n;
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return 0;
-  if (isDelNode(node)) return 0;
-  if (node.dataset?.tex !== undefined) return 1;
-  let total = 0;
-  for (const child of node.childNodes) total += countLiveUnitsInNode(child);
-  return total;
-}
-
-function hasProgressInChip(chip, targetNode, targetOffset) {
-  if (targetNode === chip) return targetOffset > 0;
-  let passed = false;
-  let done = false;
-  const walk = node => {
-    if (done) return;
-    if (node === targetNode) {
-      if (node.nodeType === Node.TEXT_NODE) {
-        if (targetOffset > 0) passed = true;
-      } else {
-        for (let i = 0; i < Math.min(targetOffset, node.childNodes.length); i++) {
-          if (node.childNodes[i].textContent?.trim()) { passed = true; break; }
-        }
-      }
-      done = true;
-      return;
-    }
-    if (node.nodeType === Node.TEXT_NODE) {
-      if (node.data.replace(/[\u200b\r]/g, '')) passed = true;
-      return;
-    }
-    for (const child of node.childNodes) {
-      walk(child);
-      if (done) return;
-    }
-  };
-  walk(chip);
-  return passed;
-}
-
-function getLogicalOffset(root, targetNode, targetOffset, biasEnd = false) {
-  if (!targetNode || (targetNode !== root && !root.contains(targetNode))) return null;
-  let count = 0;
-  let found = false;
-  const walk = node => {
-    if (found) return;
-    if (node === targetNode) {
-      if (node.nodeType === Node.TEXT_NODE) {
-        const prefix = node.data.slice(0, targetOffset).replace(/[\u200b\r]/g, '');
-        for (const _ of unitGraphemes.segment(prefix)) count++;
-      } else if (node.nodeType === Node.ELEMENT_NODE) {
-        if (isDelNode(node)) { found = true; return; }
-        if (node.dataset?.tex !== undefined) {
-          if (targetOffset > 0) count += 1;
-          found = true;
-          return;
-        }
-        const limit = Math.min(targetOffset, node.childNodes.length);
-        for (let i = 0; i < limit; i++) count += countLiveUnitsInNode(node.childNodes[i]);
-      }
-      found = true;
-      return;
-    }
-    if (node.nodeType === Node.TEXT_NODE) {
-      const clean = node.data.replace(/[\u200b\r]/g, '');
-      for (const _ of unitGraphemes.segment(clean)) count++;
-      return;
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return;
-    if (isDelNode(node)) {
-      if (node.contains(targetNode)) { found = true; return; }
-      return;
-    }
-    if (node.dataset?.tex !== undefined) {
-      if (node.contains(targetNode)) {
-        if (biasEnd && hasProgressInChip(node, targetNode, targetOffset)) count += 1;
-        found = true;
-        return;
-      }
-      count += 1;
-      return;
-    }
-    for (const child of node.childNodes) {
-      walk(child);
-      if (found) return;
-    }
-  };
-  walk(root);
-  return count;
-}
-
-function getLogicalSelection(root) {
-  const sel = window.getSelection();
-  if (!sel?.rangeCount) return null;
-  const range = sel.getRangeAt(0);
-  const startInside = range.startContainer === root || root.contains(range.startContainer);
-  const endInside = range.endContainer === root || root.contains(range.endContainer);
-  let s, e;
-  if (startInside && endInside) {
-    s = getLogicalOffset(root, range.startContainer, range.startOffset, false);
-    e = range.collapsed ? s : getLogicalOffset(root, range.endContainer, range.endOffset, true);
-  } else {
-    const rootRange = document.createRange();
-    rootRange.selectNodeContents(root);
-    if (range.compareBoundaryPoints(Range.END_TO_START, rootRange) <= 0
-      || range.compareBoundaryPoints(Range.START_TO_END, rootRange) >= 0) {
-      return null;
-    }
-    s = range.compareBoundaryPoints(Range.START_TO_START, rootRange) <= 0
-      ? 0
-      : getLogicalOffset(root, range.startContainer, range.startOffset, false);
-    e = range.compareBoundaryPoints(Range.END_TO_END, rootRange) >= 0
-      ? countLiveUnitsInNode(root)
-      : getLogicalOffset(root, range.endContainer, range.endOffset, true);
-  }
-  if (s === null || e === null) return null;
-  const start = Math.min(s, e);
-  const end = Math.max(s, e);
-  return {start, end, collapsed: start === end};
-}
-
-function collectLiveLeaves(root) {
-  const leaves = [];
-  const walk = (node, inIns) => {
-    for (const child of node.childNodes) {
-      if (child.nodeType === Node.TEXT_NODE) {
-        if (child.parentElement?.classList.contains('rich-caret-anchor')) continue;
-        const clean = child.data.replace(/[\u200b\r]/g, '');
-        if (!clean) continue;
-        leaves.push({node: child, isChip: false, inIns});
-      } else if (child.nodeType === Node.ELEMENT_NODE) {
-        if (isDelNode(child) || child.classList.contains('rich-caret-anchor')) continue;
-        if (child.dataset?.tex !== undefined) {
-          leaves.push({node: child, isChip: true, inIns});
-        } else {
-          const nextIns = inIns || child.tagName === 'INS' || child.classList.contains('rich-rev-ins');
-          walk(child, nextIns);
-        }
-      }
-    }
-  };
-  walk(root, false);
-  return leaves;
-}
-
-function graphemeEndOffsets(str) {
-  const offsets = [0];
-  let pos = 0;
-  for (const {segment} of unitGraphemes.segment(str)) {
-    pos += segment.length;
-    offsets.push(pos);
-  }
-  return offsets;
-}
-
-function resolveLogicalPos(root, targetIdx, preferIns = false) {
-  const leaves = collectLiveLeaves(root);
-  if (!leaves.length) {
-    const anchor = root.querySelector('.rich-caret-anchor');
-    if (anchor?.firstChild?.nodeType === Node.TEXT_NODE) {
-      return {node: anchor.firstChild, offset: anchor.firstChild.data.length};
-    }
-    return {node: root, offset: root.childNodes.length};
-  }
-
-  let acc = 0;
-  let candidate = null;
-  for (let i = 0; i < leaves.length; i++) {
-    const leaf = leaves[i];
-    if (leaf.isChip) {
-      const parent = leaf.node.parentNode;
-      const idxInParent = Array.prototype.indexOf.call(parent.childNodes, leaf.node);
-      if (targetIdx === acc) {
-        if (candidate && !preferIns) return candidate;
-        return {node: parent, offset: idxInParent};
-      }
-      acc += 1;
-      if (targetIdx === acc) {
-        candidate = {node: parent, offset: idxInParent + 1};
-        if (!preferIns) {
-          const next = leaves[i + 1];
-          if (!next || !next.inIns) return candidate;
-        }
-      }
-    } else {
-      const offsets = graphemeEndOffsets(leaf.node.data);
-      const count = offsets.length - 1;
-      if (targetIdx === acc && candidate && preferIns && leaf.inIns) {
-        return {node: leaf.node, offset: 0};
-      }
-      if (targetIdx >= acc && targetIdx < acc + count) {
-        return {node: leaf.node, offset: offsets[targetIdx - acc]};
-      }
-      if (targetIdx === acc + count) {
-        candidate = {node: leaf.node, offset: leaf.node.data.length};
-        const next = leaves[i + 1];
-        if (!preferIns && !(next && next.inIns && !leaf.inIns)) return candidate;
-      }
-      acc += count;
-    }
-  }
-  if (candidate) return candidate;
-  const last = leaves[leaves.length - 1];
-  if (last.isChip) {
-    const parent = last.node.parentNode;
-    return {node: parent, offset: Array.prototype.indexOf.call(parent.childNodes, last.node) + 1};
-  }
-  return {node: last.node, offset: last.node.data.length};
-}
-
-function setLogicalSelection(root, start, end = start, preferIns = false) {
-  if (document.activeElement !== root) root.focus({preventScroll: true});
-  const s = resolveLogicalPos(root, Math.max(0, start), preferIns);
-  const e = start === end ? s : resolveLogicalPos(root, Math.max(start, end), preferIns);
-  const range = document.createRange();
-  try {
-    range.setStart(s.node, s.offset);
-    range.setEnd(e.node, e.offset);
-  } catch {
-    range.selectNodeContents(root);
-    range.collapse(false);
-  }
-  const sel = window.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-function setCaretEdge(elRoot, atEnd = false) {
-  const track = elRoot?._track;
-  if (track) {
-    const idx = atEnd ? track.current.length : 0;
-    setLogicalSelection(elRoot, idx, idx, false);
-    return;
-  }
-  elRoot.focus({preventScroll: true});
-  const sel = window.getSelection();
-  const range = document.createRange();
-  range.selectNodeContents(elRoot);
-  range.collapse(!atEnd);
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-function isWordChar(u) {
-  if (!u || u.type !== 'char') return false;
-  return /[\p{L}\p{N}_]/u.test(u.ch);
-}
-
-function isSpaceChar(u) {
-  return u?.type === 'char' && /\s/.test(u.ch);
-}
-
-function wordBoundaryPrev(units, idx) {
-  let i = Math.max(0, idx);
-  if (i === 0) return 0;
-  if (units[i - 1]?.type === 'chip') return i - 1;
-  while (i > 0 && isSpaceChar(units[i - 1])) i--;
-  if (i > 0 && units[i - 1]?.type === 'chip') return i - 1;
-  if (i > 0 && isWordChar(units[i - 1])) {
-    const isHan = /\p{Script=Han}/u.test(units[i - 1].ch);
-    if (isHan) return Math.max(0, i - 1);
-    while (i > 0 && isWordChar(units[i - 1]) && !/\p{Script=Han}/u.test(units[i - 1].ch)) i--;
-    return i;
-  }
-  return Math.max(0, i - 1);
-}
-
-function wordBoundaryNext(units, idx) {
-  const n = units.length;
-  let i = Math.min(n, idx);
-  if (i >= n) return n;
-  if (units[i]?.type === 'chip') return i + 1;
-  while (i < n && isSpaceChar(units[i])) i++;
-  if (i < n && units[i]?.type === 'chip') return i + 1;
-  if (i < n && isWordChar(units[i])) {
-    const isHan = /\p{Script=Han}/u.test(units[i].ch);
-    if (isHan) return Math.min(n, i + 1);
-    while (i < n && isWordChar(units[i]) && !/\p{Script=Han}/u.test(units[i].ch)) i++;
-    return i;
-  }
-  return Math.min(n, i + 1);
-}
-
-function unitsToPlainText(units) {
-  let out = '';
-  for (const u of units || []) {
-    if (u.type === 'char') out += u.ch === '\u00a0' ? ' ' : u.ch;
-    else out += u.tex || '';
-  }
-  return out;
-}
-
 const RICH_CLIP_MIME = 'application/x-texpin-rich';
 const DISPLAY_MATH_PASTE_RE = /^(?:\$\$[\s\S]+\$\$|\\\[[\s\S]+\\\]|\\begin\s*\{(equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|eqnarray\*?|subequations)\}[\s\S]+\\end\s*\{\1\})$/;
 const INLINE_LATEX_HINT_RE = /(\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\(?:cite|citep|citet|ref|eqref|autoref|pageref|footnote|textbf|textit|emph|texttt|underline|SI|ce)\b)/;
@@ -563,6 +191,12 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   let lastVisibleScrollTop = 0;
   let lastCopiedRich = null;
   let selectedBlockId = null;
+  let checkpoint = null;
+  let tracks = new WeakMap();
+  let composing = false;
+  const editing = () => composing || !!activeChip;
+  container.addEventListener('compositionstart', () => { composing = true; }, true);
+  container.addEventListener('compositionend', () => { composing = false; }, true);
 
   function setSelectedBlock(blockId = null) {
     if (selectedBlockId && selectedBlockId !== blockId) {
@@ -656,7 +290,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const btn = el('button', 'rich-tool-btn', label);
     btn.type = 'button';
     btn.title = title;
-    btn.onpointerdown = e => e.preventDefault(); // Keep caret inside contenteditable!
+    btn.onpointerdown = e => e.preventDefault(); // Keep the insertion point in the document.
     btn.onclick = onClick;
     return btn;
   };
@@ -673,6 +307,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   const btnSyncBind = el('button', 'rich-sync-bind-btn');
   btnSyncBind.id = 'rich-sync-pdf-btn';
   btnSyncBind.type = 'button';
+  btnSyncBind.setAttribute('aria-label', '绑定左栏翻页');
   btnSyncBind.setAttribute('aria-pressed', 'false');
   btnSyncBind.title = '与左侧对照 PDF 绑定同步翻页（未打开左侧对照时将自动打开）';
   const linkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -692,20 +327,40 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     onSyncToggle?.(syncBound);
   };
 
-  const statusText = el('span', 'rich-sync-badge', '与源码同步');
+  const statusText = el('span', 'rich-sync-badge', '已同步');
+  statusText.title = '按 Ctrl+S 推送编辑';
   const btnRevert = el('button', 'rich-revert-btn', '撤销全部');
   btnRevert.type = 'button';
   btnRevert.hidden = true;
   btnRevert.onclick = () => {
     if (!dirtyCount()) return;
-    load(source, sourcePath, sourceVersion, true);
+    load(checkpoint?.saved ?? source, sourcePath, checkpoint?.version ?? sourceVersion, true);
     say?.('已撤销未推送的全部修订。');
   };
   toolRight.append(btnSyncBind, statusText, btnRevert);
-  stickyBar.append(toolLeft, toolRight);
-
   const sheet = el('div', 'rich-sheet');
+  const review = mountReview({
+    container, sheet, invalidate: invalidateLayoutCache,
+    revert(track, change, old) {
+      if (old.some(unit => unit.paragraph)) {
+        const parts = [[]];
+        for (const unit of old) {
+          if (unit.paragraph) parts.push([]);
+          else parts.at(-1).push(unit);
+        }
+        replaceParagraphs(track, change.start, track, change.end, parts, true);
+        return;
+      }
+      const next = [...track.current.slice(0, change.start), ...old, ...track.current.slice(change.end)];
+      applyTrackedUnits(track, next, change.start, change.start + old.length, {
+        undoKind: 'restore', prevSelStart: change.start, prevSelEnd: change.end, forceFocus: true,
+      });
+    },
+  });
+  stickyBar.append(toolLeft, review.modes, toolRight);
+
   container.replaceChildren(stickyBar, sheet);
+  bindParagraphSelection(sheet);
 
   // Floating Inline Chip Popover (shared singleton)
   const chipPopover = el('div', 'rich-chip-popover');
@@ -739,8 +394,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     activeChip = null;
   }
 
-  function openChipPopover(chipNode, editableEl, onChange, track = null, liveIdx = -1) {
-    activeChip = {chipNode, editableEl, onChange, track: track || editableEl?._track || null, liveIdx};
+  function openChipPopover(chipNode, track, liveIdx) {
+    if (!track?.current[liveIdx]) return;
+    activeChip = {chipNode, editableEl: track.el, track, liveIdx};
     const kind = chipNode.dataset.chipKind || 'macro';
     const rawTex = chipNode.dataset.tex || '';
     const titles = {
@@ -792,97 +448,30 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     renderKatexSafe(chipInput.value, chipPreview, false);
   });
 
-  function commitChipPopover() {
+  function commitChipPopover(erase = false) {
     if (!activeChip) return;
-    const {chipNode, editableEl, onChange, track, liveIdx} = activeChip;
-    const kind = chipNode.dataset.chipKind || 'macro';
-    const val = chipInput.value.trim();
-
-    if (track && liveIdx >= 0 && liveIdx < track.current.length) {
-      const prevFmt = track.current[liveIdx]?.fmt || '';
-      if (!val) {
-        const nextUnits = track.current.slice();
-        nextUnits.splice(liveIdx, 1);
-        closeChipPopover();
-        applyTrackedUnits(track, nextUnits, liveIdx, liveIdx, {
-          undoKind: 'chip',
-          prevSelStart: liveIdx,
-          prevSelEnd: liveIdx + 1,
-          forceFocus: true,
-        });
-        return;
-      }
-      let nextTex = val;
-      if (kind === 'math') {
-        const hadParen = (chipNode.dataset.tex || '').startsWith('\\(');
-        nextTex = hadParen ? `\\(${val}\\)` : `$${val}$`;
-      } else if (kind === 'footnote') {
-        nextTex = `\\footnote{${val}}`;
-      }
-      const parsed = latexToUnits(nextTex).map(u => ({...u, fmt: u.fmt || prevFmt}));
-      const replacement = parsed.length ? parsed : [{
-        type: 'chip',
-        chipKind: kind,
-        tex: nextTex,
-        fmt: prevFmt,
-      }];
-      const nextUnits = [
-        ...track.current.slice(0, liveIdx),
-        ...replacement,
-        ...track.current.slice(liveIdx + 1),
-      ];
-      closeChipPopover();
-      applyTrackedUnits(track, nextUnits, liveIdx + replacement.length, liveIdx + replacement.length, {
-        undoKind: 'chip',
-        prevSelStart: liveIdx,
-        prevSelEnd: liveIdx + 1,
-        preferIns: true,
-        forceFocus: true,
-      });
-      return;
+    const {chipNode, track, liveIdx} = activeChip;
+    const kind = chipNode.dataset.chipKind;
+    const val = erase ? '' : chipInput.value.trim();
+    let tex = val;
+    if (val && kind === 'math') {
+      tex = chipNode.dataset.tex.startsWith('\\(') ? `\\(${val}\\)` : `$${val}$`;
+    } else if (val && kind === 'footnote') {
+      tex = `\\footnote{${val}}`;
     }
-
-    // Legacy fallback if chip wasn't in a tracked editable
-    if (!val) {
-      chipNode.remove();
-      onChange?.();
-      closeChipPopover();
-      editableEl?.focus({preventScroll: true});
-      return;
-    }
-    const numbers = getNumbers?.() || {};
-    if (kind === 'math') {
-      const hadParen = (chipNode.dataset.tex || '').startsWith('\\(');
-      chipNode.dataset.tex = hadParen ? `\\(${val}\\)` : `$${val}$`;
-      chipNode.title = chipNode.dataset.tex;
-      chipNode.replaceChildren();
-      renderKatexSafe(val, chipNode, false);
-    } else if (kind === 'footnote') {
-      chipNode.dataset.tex = `\\footnote{${val}}`;
-      chipNode.title = val;
-    } else if (kind === 'link') {
-      chipNode.dataset.tex = val;
-      chipNode.title = val;
-      const m = /^\\(cite|citep|citet|ref|eqref|autoref|pageref)\*?(?:\[[^\]]*\])*\{([^{}\n]+)\}$/.exec(val);
-      if (m) {
-        const isCite = m[1].startsWith('cite');
-        chipNode.textContent = isCite
-          ? formatCitationBadge(m[2], numbers.citations)
-          : formatRefBadge(m[1], m[2], numbers.labels);
-      } else {
-        chipNode.textContent = val;
-      }
-    } else {
-      chipNode.dataset.tex = val;
-      chipNode.title = val;
-      chipNode.textContent = val;
-    }
-    onChange?.();
+    const fmt = track.current[liveIdx].fmt || '';
+    const replacement = latexToUnits(tex).map(u => ({...u, fmt: u.fmt || fmt}));
+    const next = track.current.slice();
+    next.splice(liveIdx, 1, ...replacement);
     closeChipPopover();
-    editableEl?.focus({preventScroll: true});
+    applyTrackedUnits(track, next, liveIdx + replacement.length, liveIdx + replacement.length, {
+      undoKind: 'chip', prevSelStart: liveIdx, prevSelEnd: liveIdx + 1,
+      forceFocus: true, preferIns: true,
+    });
   }
 
-  chipApply.onclick = commitChipPopover;
+  chipApply.onclick = () => commitChipPopover();
+  chipDelete.onclick = () => commitChipPopover(true);
   chipCancel.onclick = () => {
     const ed = activeChip?.editableEl;
     closeChipPopover();
@@ -903,26 +492,6 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (!cap) return;
     closeChipPopover();
     onAsk?.(cap);
-  };
-  chipDelete.onclick = () => {
-    if (!activeChip) return;
-    const {chipNode, editableEl, onChange, track, liveIdx} = activeChip;
-    if (track && liveIdx >= 0 && liveIdx < track.current.length) {
-      const nextUnits = track.current.slice();
-      nextUnits.splice(liveIdx, 1);
-      closeChipPopover();
-      applyTrackedUnits(track, nextUnits, liveIdx, liveIdx, {
-        undoKind: 'chip',
-        prevSelStart: liveIdx,
-        prevSelEnd: liveIdx + 1,
-        forceFocus: true,
-      });
-      return;
-    }
-    chipNode.remove();
-    onChange?.();
-    closeChipPopover();
-    editableEl?.focus({preventScroll: true});
   };
   chipInput.addEventListener('copy', e => {
     if (!activeChip || activeChip.chipNode.dataset.chipKind !== 'math') return;
@@ -948,6 +517,14 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     renderKatexSafe(chipInput.value, chipPreview, false);
   });
   chipInput.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      e.stopPropagation();
+      commitChipPopover();
+      void onSave?.();
+      return;
+    }
     if (e.key === 'Escape') { e.preventDefault(); chipCancel.click(); }
     else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitChipPopover(); }
   });
@@ -960,25 +537,33 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     }
   });
 
-  // =========================================================================
-  // Dirty State Tracking & Toolbar Sync
-  // =========================================================================
+  // Dirty State Tracking & Toolbar Sync.
+  function stamp(block) {
+    if (block.deleted) return null;
+    return JSON.stringify(blockChanges(block).map(part =>
+      [part.start ?? part.innerStart, part.editedRaw ?? part.editedInner ?? '']));
+  }
+
+  function pending(block) {
+    return checkpoint ? checkpoint.stamps.get(block) !== stamp(block) : !!blockChanges(block).length;
+  }
 
   function dirtyCount() {
-    let n = 0;
-    for (const b of blocks) {
-      if (b.deleted || b.inserted) { n++; continue; }
-      if (b.dirty && b.editedRaw !== null && b.editedRaw !== b.raw) { n++; continue; }
-      if (b.caption?.dirty && b.caption.editedInner !== null && b.caption.editedInner !== b.caption.inner) { n++; continue; }
-      if ((b.kind === 'list' || b.kind === 'bibliography') && b.items?.some(it => it.dirty && it.editedRaw !== null && it.editedRaw !== it.raw)) n++;
+    let count = 0;
+    for (const b of blocks) if (pending(b)) count++;
+    if (checkpoint) for (const b of checkpoint.stamps.keys()) {
+      if (!blockEls.has(b.id)) count++;
     }
-    return n;
+    return count;
   }
 
   function notifyDirty() {
     invalidateLayoutCache();
     const count = dirtyCount();
-    statusText.textContent = count ? `审阅修订 ${count} 处 · Ctrl+S 推送编辑` : '与源码同步';
+    if (checkpoint) {
+      for (const block of blocks) blockEls.get(block.id)?.classList.toggle('is-dirty', pending(block));
+    }
+    statusText.textContent = count ? `${count} 处` : '已同步';
     statusText.dataset.dirty = String(count > 0);
     btnRevert.hidden = !count;
     onDirtyChange?.(count);
@@ -1002,11 +587,8 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     });
   }
 
-  // =========================================================================
-  // Inline Token & Track-Changes Redline DOM Rendering
-  // =========================================================================
-
-  function makeInlineChip(tok, editableEl, onChange, opts = {}) {
+  // Inline Token & Track-Changes Redline DOM Rendering.
+  function makeInlineChip(tok, {added, track, liveIdx} = {}) {
     const numbers = getNumbers?.() || {};
     const chipType = tok.chipKind || tok.type || 'macro';
     const chip = el('span', 'rich-chip rich-chip-' + chipType);
@@ -1015,16 +597,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     chip.dataset.chipKind = chipType;
     chip._unit = tok;
 
-    if (opts.deleted) {
-      chip.classList.add('rich-chip-del');
-      chip.title = '已删除：' + tok.tex;
-    } else {
-      if (opts.added) chip.classList.add('rich-rev-ins-chip');
-      if (Number.isInteger(opts.liveIdx) && opts.liveIdx >= 0) {
-        chip.dataset.liveIdx = String(opts.liveIdx);
-      }
-      chip.title = opts.added ? ('已添加：' + tok.tex) : tok.tex;
-    }
+    if (added) chip.classList.add('rich-rev-ins-chip');
+    if (liveIdx !== undefined) chip.dataset.liveIdx = String(liveIdx);
+    chip.title = added ? '已添加：' + tok.tex : tok.tex;
 
     if (chipType === 'math') {
       renderKatexSafe(tok.inner ?? tok.tex.replace(/^\$|\$$/g, ''), chip, false);
@@ -1037,13 +612,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         : formatRefBadge(linkKind, tok.keys, numbers.labels);
     } else if (chipType === 'footnote') {
       chip.textContent = '注';
-      chip.title = (opts.deleted ? '已删除脚注：' : '脚注：') + (tok.inner || '');
+      chip.title = '脚注：' + (tok.inner || '');
     } else if (chipType === 'comment') {
       chip.textContent = tok.tex;
     } else {
       const renderInnerClean = innerTex => {
         if (innerTex && innerTex !== tok.tex && innerTex.length < tok.tex.length) {
-          renderTokensInto(chip, innerTex, () => {}, true);
+          renderTokensInto(chip, innerTex);
           for (const nested of chip.querySelectorAll('.rich-chip')) nested.style.pointerEvents = 'none';
         } else {
           chip.textContent = innerTex || tok.tex;
@@ -1059,7 +634,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       } else if (tok.name === 'href' && tok.args?.length >= 2) {
         chip.classList.add('rich-chip-href');
         renderInnerClean(tok.args[1]);
-        chip.title = (opts.deleted ? '已删除链接：' : '链接：') + tok.args[0] + '\n' + tok.tex;
+        chip.title = '链接：' + tok.args[0] + '\n' + tok.tex;
       } else if ((tok.name === 'url' || tok.name === 'path') && tok.args?.[0]) {
         chip.classList.add('rich-chip-url');
         chip.textContent = tok.args[0];
@@ -1113,7 +688,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       }
     }
 
-    if (!opts.deleted && !opts.readOnly) {
+    if (track) {
       let chipDown = null;
       chip.addEventListener('pointerdown', e => {
         chipDown = {x: e.clientX, y: e.clientY};
@@ -1125,14 +700,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         if (moved || (winSel && !winSel.isCollapsed)) return;
         e.preventDefault();
         e.stopPropagation();
-        const liveIdx = chip.dataset.liveIdx !== undefined ? Number(chip.dataset.liveIdx) : -1;
-        openChipPopover(chip, editableEl, onChange, opts.track || editableEl?._track || null, liveIdx);
+        openChipPopover(chip, track, liveIdx);
       });
     }
     return chip;
   }
 
-  function renderTokensInto(target, raw, onChange, readOnly = false) {
+  function renderTokensInto(target, raw) {
     const frag = document.createDocumentFragment();
     const tokens = tokenizeInlineLatex(raw);
     const buildNodes = list => {
@@ -1148,7 +722,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
           wrap.append(buildNodes(tok.children));
           sub.append(wrap);
         } else {
-          sub.append(makeInlineChip(tok, target, onChange, {readOnly}));
+          sub.append(makeInlineChip(tok));
         }
       }
       return sub;
@@ -1157,21 +731,20 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     target.replaceChildren(frag);
   }
 
-  function appendUnitRuns(parent, units, {deleted, added, track, liveCounter}) {
+  function appendUnitRuns(parent, units, {added, track, liveCounter}) {
     let i = 0;
     while (i < units.length) {
       const fmt = units[i].fmt || '';
       const host = fmt && FMT_TAG[fmt] ? document.createElement(FMT_TAG[fmt]) : parent;
       while (i < units.length && (units[i].fmt || '') === fmt) {
         if (units[i].type === 'chip') {
-          const liveIdx = deleted ? -1 : liveCounter.val++;
-          host.append(makeInlineChip(units[i], track.el, null, {deleted, added, track, liveIdx}));
+          host.append(makeInlineChip(units[i], {added, track, liveIdx: liveCounter.val++}));
           i++;
         } else {
           let textBuf = '';
           while (i < units.length && units[i].type === 'char' && (units[i].fmt || '') === fmt) {
             textBuf += units[i].ch;
-            if (!deleted) liveCounter.val++;
+            liveCounter.val++;
             i++;
           }
           if (textBuf) host.append(document.createTextNode(textBuf));
@@ -1182,33 +755,37 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   }
 
   function renderTrackedEditable(track) {
-    const ops = diffUnits(track.baseline, track.current);
+    const ops = diffUnits(track.reviewBase ?? track.markBase ?? track.baseline, track.current);
+    track.changes = reviewGroups(ops);
+    // Reuse original, unchanged units to preserve their exact spelling and
+    // location across a sequence of DOM input events.
+    if (!track.reviewBase && !track.markBase) track.current = ops.filter(o => o.op !== 'deleted').flatMap(o => o.units);
     const frag = document.createDocumentFragment();
     const liveCounter = {val: 0};
-
+    let groupIndex = 0;
     for (const op of ops) {
-      if (!op.units.length) continue;
-      if (op.op === 'same') {
-        appendUnitRuns(frag, op.units, {deleted: false, added: false, track, liveCounter});
-      } else if (op.op === 'deleted') {
-        const del = el('del', 'rich-rev-del');
-        if (op.units.length === 1 && op.units[0].type === 'chip') del.classList.add('is-chip-only');
-        del.contentEditable = 'false';
-        del.dataset.revDel = '1';
-        del.title = '已删除（推送编辑后生效）';
-        appendUnitRuns(del, op.units, {deleted: true, added: false, track, liveCounter});
-        frag.append(del);
-      } else if (op.op === 'added') {
-        const ins = el('ins', 'rich-rev-ins');
-        if (op.units.length === 1 && op.units[0].type === 'chip') ins.classList.add('is-chip-only');
-        ins.dataset.revIns = '1';
-        ins.title = '已添加（推送编辑后生效）';
-        appendUnitRuns(ins, op.units, {deleted: false, added: true, track, liveCounter});
-        frag.append(ins);
+      const change = track.changes[groupIndex];
+      if (change && change.start === liveCounter.val && op.op !== 'same') {
+        groupIndex++;
+        if (change.deleted) {
+          const cut = el('span', 'rich-cut');
+          cut.contentEditable = 'false';
+          cut.setAttribute('aria-hidden', 'true');
+          const removed = change.runs.filter(r => r.op === 'deleted').map(r => unitsToPlainText(r.units));
+          cut.title = '已删除：' + removed.join(' … ').slice(0, 160) + '（点击查看修订）';
+          cut.onpointerdown = e => e.preventDefault();
+          cut.onclick = () => review.reveal(change);
+          frag.append(cut);
+        }
       }
+      if (op.op === 'deleted') continue;
+      const added = op.op === 'added';
+      const parent = added ? el('ins', 'rich-rev-ins') : frag;
+      appendUnitRuns(parent, op.units, {added, track, liveCounter});
+      if (added) frag.append(parent);
     }
 
-    if (track.current.length === 0) {
+    if (!track.current.length) {
       const anchor = el('span', 'rich-caret-anchor', '\u200b');
       frag.append(anchor);
     }
@@ -1216,29 +793,32 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     track.el.replaceChildren(frag);
   }
 
-  // =========================================================================
-  // Tracked Editing Controller, Undo/Redo & Word-Style Revisions
-  // =========================================================================
+  // Tracked Editing Controller, Undo/Redo & Word-Style Revisions.
+  function remember(entry) {
+    undoStack.push(entry);
+    if (undoStack.length > 120) undoStack.shift();
+    redoStack = [];
+  }
 
-  function pushUndo(track, prevUnits, selStart, selEnd, kind) {
+  function pushUndo(track, prevUnits, selStart, selEnd, kind, next) {
     const now = Date.now();
     const top = undoStack.at(-1);
-    const coalesce = (kind === 'type' || kind === 'del')
-      && top && top.track === track && top.kind === kind && (now - top.ts) < 480;
+    const coalesce = (kind === 'type' || kind === 'del') && !redoStack.length
+      && top?.track === track && top.kind === kind && selStart === selEnd
+      && selStart === top.next && (now - top.ts) < 480;
     if (coalesce) {
       top.ts = now;
+      top.next = next;
     } else {
-      undoStack.push({
-        track,
-        units: cloneUnits(prevUnits),
+      remember({
+        track, next,
+        units: prevUnits,
         selStart: Math.max(0, selStart ?? 0),
         selEnd: Math.max(0, selEnd ?? selStart ?? 0),
         ts: now,
         kind,
       });
-      if (undoStack.length > 120) undoStack.shift();
     }
-    redoStack = [];
   }
 
   function applyTrackedUnits(track, nextUnits, nextSelStart, nextSelEnd = nextSelStart, opts = {}) {
@@ -1254,7 +834,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     } = opts;
 
     if (recordUndo && !unitsEqual(prevUnits, nextUnits)) {
-      pushUndo(track, prevUnits, prevSelStart, prevSelEnd, undoKind);
+      pushUndo(track, prevUnits, prevSelStart, prevSelEnd, undoKind, nextSelEnd);
     }
     track.current = nextUnits;
     renderTrackedEditable(track);
@@ -1263,61 +843,36 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     }
     const dirty = track.block?.inserted ? true : !unitsEqual(track.baseline, track.current);
     track.onSync(track.current, dirty);
+    review.update(track.el.closest('.rich-block'));
+    if (restoreSelection) keepCaretVisible(track.el);
   }
 
-  function performUndo() {
-    while (undoStack.length) {
-      const entry = undoStack.pop();
-      if (!entry.track.el.isConnected || entry.track.block?.deleted) continue;
-      const curSel = getLogicalSelection(entry.track.el) || {start: entry.track.current.length, end: entry.track.current.length};
-      redoStack.push({
-        track: entry.track,
-        units: cloneUnits(entry.track.current),
-        selStart: curSel.start,
-        selEnd: curSel.end,
-        ts: Date.now(),
-        kind: 'redo',
-      });
-      applyTrackedUnits(entry.track, cloneUnits(entry.units), entry.selStart, entry.selEnd, {
-        recordUndo: false,
-        forceFocus: true,
-      });
-      return true;
+  function stepHistory(from, to, direction) {
+    while (from.length) {
+      const entry = from.pop();
+      if (entry[direction]) {
+        to.push(entry);
+        entry[direction]();
+        return;
+      }
+      const {track, units, selStart, selEnd} = entry;
+      if (!track.el.isConnected || track.el.contentEditable !== 'true' || track.block?.deleted) continue;
+      const sel = getLogicalSelection(track.el);
+      to.push({track, units: track.current,
+        selStart: sel?.start ?? track.current.length, selEnd: sel?.end ?? track.current.length});
+      applyTrackedUnits(track, units, selStart, selEnd, {recordUndo: false, forceFocus: true});
+      return;
     }
-    return false;
-  }
-
-  function performRedo() {
-    while (redoStack.length) {
-      const entry = redoStack.pop();
-      if (!entry.track.el.isConnected || entry.track.block?.deleted) continue;
-      const curSel = getLogicalSelection(entry.track.el) || {start: entry.track.current.length, end: entry.track.current.length};
-      undoStack.push({
-        track: entry.track,
-        units: cloneUnits(entry.track.current),
-        selStart: curSel.start,
-        selEnd: curSel.end,
-        ts: Date.now(),
-        kind: 'undo',
-      });
-      applyTrackedUnits(entry.track, cloneUnits(entry.units), entry.selStart, entry.selEnd, {
-        recordUndo: false,
-        forceFocus: true,
-      });
-      return true;
-    }
-    return false;
   }
 
   function reconcileFromDom(track, kind = 'type') {
     const sel = getLogicalSelection(track.el);
-    const nextUnits = extractUnitsFromDom(track.el);
-    const compPre = track._compPre;
-    track._compPre = null;
+    const compPre = track._compPre ?? track._beforeInput;
+    track._compPre = track._beforeInput = null;
+    const nextUnits = retainUnits(track.current, extractUnitsFromDom(track.el), compPre?.sel);
 
     if (unitsEqual(nextUnits, track.current)) {
-      // Still clean up if browser touched a <del> node or inserted a stray <br>
-      if (track.el.querySelector('br') || (diffUnits(track.baseline, track.current).some(o => o.op === 'deleted') && !track.el.querySelector('.rich-rev-del'))) {
+      if (track.el.querySelector('br') || track.changes.length) {
         renderTrackedEditable(track);
         if (sel) setLogicalSelection(track.el, sel.start, sel.end, true);
       }
@@ -1339,9 +894,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     });
   }
 
-  function bindTrackedEditable(editableEl, {baselineRaw, currentRaw, singleLine = false, block = null, onSync}) {
+  function bindTrackedEditable(editableEl, {baselineRaw, currentRaw, singleLine = false, block = null, target = block, onSync}) {
     const baseline = latexToUnits(baselineRaw);
-    const current = currentRaw !== undefined && currentRaw !== null ? latexToUnits(currentRaw) : cloneUnits(baseline);
+    const current = currentRaw == null || currentRaw === baselineRaw ? baseline : latexToUnits(currentRaw);
     const track = {
       el: editableEl,
       baseline,
@@ -1352,6 +907,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       onSync,
       _compPre: null,
     };
+    if (target) tracks.set(target, track);
     editableEl._track = track;
     renderTrackedEditable(track);
 
@@ -1360,16 +916,29 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       setSelectedBlock(null);
     });
 
+    editableEl.addEventListener('beforeinput', e => {
+      if (!track.composing && !e.isComposing) {
+        track._beforeInput = {units: track.current, sel: getLogicalSelection(editableEl)};
+      }
+    });
     editableEl.addEventListener('compositionstart', () => {
       track.composing = true;
+      track.crossComposition = selectedParagraphs();
       track._compPre = {
-        units: cloneUnits(track.current),
+        units: track.current,
         sel: getLogicalSelection(editableEl),
       };
     });
 
-    editableEl.addEventListener('compositionend', () => {
+    editableEl.addEventListener('compositionend', e => {
       track.composing = false;
+      if (track.crossComposition) {
+        const replace = track.crossComposition;
+        track._compPre = track.crossComposition = null;
+        if (e.data) replace([parseInlineTextToUnits(e.data)]);
+        else renderTrackedEditable(track);
+        return;
+      }
       reconcileFromDom(track, 'ime');
     });
 
@@ -1391,6 +960,14 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         insertDisplayMathBlock(rawPlain.trim(), false, editableEl);
         return;
       }
+      const paragraphs = !singleLine && block && (payload?.kind === 'blocks' || /\n[ \t]*\n/.test(rawPlain))
+        ? pastedParagraphs(payload, rawPlain) : null;
+      if (paragraphs?.length > 1) {
+        e.preventDefault();
+        const sel = getLogicalSelection(editableEl);
+        if (sel) replaceParagraphs(track, sel.start, track, sel.end, paragraphs);
+        return;
+      }
       let inserted = null;
       if (payload?.kind === 'units' && Array.isArray(payload.units)) {
         inserted = cloneUnits(payload.units);
@@ -1398,7 +975,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         const joined = payload.blocks.map(item => item.text || item.tex || '').filter(Boolean).join(' ');
         inserted = parseInlineTextToUnits(joined);
       } else {
-        if (!rawPlain.trim() && !rawPlain) return;
+        if (!rawPlain) return;
         const sel = getLogicalSelection(editableEl) || {start: track.current.length, end: track.current.length};
         const inheritFmt = sel.start > 0 && track.current[sel.start - 1]?.type === 'char'
           ? (track.current[sel.start - 1].fmt || '') : '';
@@ -1458,99 +1035,41 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     editableEl.addEventListener('keydown', e => {
       if (e.isComposing || track.composing) return;
 
-      // Ctrl+Z / Ctrl+Y undo-redo (strictly never steal Ctrl+Shift+Z!)
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
         const k = e.key.toLowerCase();
-        if (k === 'z') { e.preventDefault(); performUndo(); return; }
-        if (k === 'y') { e.preventDefault(); performRedo(); return; }
         if (k === 'b') { e.preventDefault(); applyFormatCommand('bold'); return; }
         if (k === 'i') { e.preventDefault(); applyFormatCommand('italic'); return; }
         if (k === 'm') { e.preventDefault(); insertInlineMathAtCaret(); return; }
       }
 
+      if (!['Enter', 'Backspace', 'Delete'].includes(e.key)) return;
+      if (spansMultipleBlocks()) return;
+      const sel = getLogicalSelection(editableEl);
+      if (!sel) return;
+      e.preventDefault();
       if (e.key === 'Enter') {
-        e.preventDefault();
-        if (!singleLine && !e.shiftKey && block) {
-          splitParagraphAtCaret(block, editableEl);
-        }
+        if (!singleLine && !e.shiftKey && block) replaceParagraphs(track, sel.start, track, sel.end, [[], []]);
         return;
       }
-
-      if (e.key === 'Backspace') {
-        if (spansMultipleBlocks()) return;
-        const sel = getLogicalSelection(editableEl);
-        if (!sel) return;
-        e.preventDefault();
-        if (!sel.collapsed) {
-          const nextUnits = [
-            ...track.current.slice(0, sel.start),
-            ...track.current.slice(sel.end),
-          ];
-          applyTrackedUnits(track, nextUnits, sel.start, sel.start, {
-            undoKind: 'del',
-            prevSelStart: sel.start,
-            prevSelEnd: sel.end,
-          });
+      const backward = e.key === 'Backspace';
+      let {start, end} = sel;
+      if (sel.collapsed) {
+        if (backward ? !start : end === track.current.length) {
+          if (!singleLine && block) joinAtEdge(track, backward);
           return;
         }
-        if (sel.start === 0) {
-          if (!singleLine && block) mergeParagraphWithPrev(block, editableEl);
-          return;
-        }
-        const delFrom = (e.ctrlKey || e.metaKey) ? wordBoundaryPrev(track.current, sel.start) : sel.start - 1;
-        const nextUnits = [
-          ...track.current.slice(0, delFrom),
-          ...track.current.slice(sel.start),
-        ];
-        applyTrackedUnits(track, nextUnits, delFrom, delFrom, {
-          undoKind: 'del',
-          prevSelStart: sel.start,
-          prevSelEnd: sel.start,
-        });
-        return;
+        const word = e.ctrlKey || e.metaKey;
+        if (backward) start = word ? wordBoundaryPrev(track.current, start) : start - 1;
+        else end = word ? wordBoundaryNext(track.current, end) : end + 1;
       }
-
-      if (e.key === 'Delete') {
-        if (spansMultipleBlocks()) return;
-        const sel = getLogicalSelection(editableEl);
-        if (!sel) return;
-        e.preventDefault();
-        if (!sel.collapsed) {
-          const nextUnits = [
-            ...track.current.slice(0, sel.start),
-            ...track.current.slice(sel.end),
-          ];
-          applyTrackedUnits(track, nextUnits, sel.start, sel.start, {
-            undoKind: 'del',
-            prevSelStart: sel.start,
-            prevSelEnd: sel.end,
-          });
-          return;
-        }
-        if (sel.end >= track.current.length) {
-          if (!singleLine && block) mergeParagraphWithNext(block, editableEl);
-          return;
-        }
-        const delTo = (e.ctrlKey || e.metaKey) ? wordBoundaryNext(track.current, sel.end) : sel.end + 1;
-        const nextUnits = [
-          ...track.current.slice(0, sel.end),
-          ...track.current.slice(delTo),
-        ];
-        applyTrackedUnits(track, nextUnits, sel.end, sel.end, {
-          undoKind: 'del',
-          prevSelStart: sel.end,
-          prevSelEnd: sel.end,
-        });
-      }
+      applyTrackedUnits(track, [...track.current.slice(0, start), ...track.current.slice(end)], start, start,
+        {undoKind: 'del', prevSelStart: sel.start, prevSelEnd: sel.end});
     });
 
     return track;
   }
 
-  // =========================================================================
-  // Quick Formatting / Insert Actions in Sticky Bar
-  // =========================================================================
-
+  // Quick Formatting / Insert Actions in Sticky Bar.
   function activeEditableContext() {
     const sel = window.getSelection();
     const anchor = sel?.anchorNode;
@@ -1601,7 +1120,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       forceFocus: true,
     });
     const insertedChip = ed.querySelector(`.rich-chip[data-live-idx="${sel.start}"]`);
-    if (insertedChip) openChipPopover(insertedChip, ed, null, track, sel.start);
+    if (insertedChip) openChipPopover(insertedChip, track, sel.start);
   }
 
   function insertInlineMathAtCaret() {
@@ -1613,8 +1132,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const ed = afterEditable || (selectedEl ? null : activeEditableContext());
     const hostCard = ed?.closest?.('[data-block-id]') || selectedEl;
     const idx = hostCard ? blocks.findIndex(b => b.id === hostCard.dataset.blockId) : blocks.length - 1;
-    const refBlock = blocks[Math.max(0, idx)];
+    const refBlock = blocks[idx];
     if (!refBlock) return null;
+    const offset = refBlock.outerEnd ?? refBlock.end;
     const rawTex = initialTex || '\\begin{equation}\n  E = mc^2\n\\end{equation}';
     const envM = /^\\begin\s*\{([^}]+)\}/.exec(rawTex);
     const newBlock = {
@@ -1622,8 +1142,8 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       kind: 'math',
       env: envM ? envM[1] : 'equation',
       label: '',
-      start: refBlock.end,
-      end: refBlock.end,
+      start: offset,
+      end: offset,
       raw: '',
       editedRaw: rawTex,
       dirty: true,
@@ -1631,25 +1151,34 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       deleted: false,
       separatorBefore: '\n\n',
     };
-    blocks.splice(idx + 1, 0, newBlock);
     const node = renderBlock(newBlock);
-    const refEl = blockEls.get(refBlock.id);
-    if (refEl?.parentNode) refEl.after(node);
-    else sheet.append(node);
-    blockEls.set(newBlock.id, node);
-    notifyDirty();
-    if (openEditor) node.querySelector('.rich-math-toggle')?.click();
-    else {
+    const redo = () => {
+      const index = blocks.indexOf(refBlock) + 1;
+      const next = blockEls.get(blocks[index]?.id) ?? null;
+      blocks.splice(index, 0, newBlock);
+      sheet.insertBefore(node, next);
+      blockEls.set(newBlock.id, node);
+      notifyDirty();
       setSelectedBlock(newBlock.id);
       node.focus({preventScroll: true});
-    }
+    };
+    const undo = () => {
+      const index = blocks.indexOf(newBlock);
+      if (index < 0) return;
+      blocks.splice(index, 1);
+      blockEls.delete(newBlock.id);
+      node.remove();
+      setSelectedBlock(selectedEl ? refBlock.id : null);
+      (ed ?? selectedEl ?? sheet.querySelector('[contenteditable]'))?.focus({preventScroll: true});
+      notifyDirty();
+    };
+    remember({undo, redo});
+    redo();
+    if (openEditor) node.querySelector('.rich-math-toggle')?.click();
     return newBlock;
   }
 
-  // =========================================================================
-  // Lazy PDF Figure Canvas Renderer (renders .pdf vector figures via PDF.js!)
-  // =========================================================================
-
+  // Lazy PDF Figure Canvas Renderer.
   function pumpPdfFigureQueue() {
     while (pdfRendering < 2 && pdfRenderQueue.length) {
       const task = pdfRenderQueue.shift();
@@ -1712,195 +1241,151 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     pdfObserver.observe(host);
   }
 
-  // =========================================================================
-  // Paragraph Split / Merge / Delete Logic (Word Track-Changes Aware!)
-  // =========================================================================
-
+  // Paragraph Split / Merge / Delete Logic.
   function syncParagraphUnits(block, units, isDirty) {
-    if (block.inserted) {
+    block.dirty = isDirty || block.inserted || block.deleted;
+    block.editedRaw = null;
+    if (block.dirty && !block.deleted) {
       const serialized = serializeUnitsToLatex(units);
-      block.editedRaw = formatEditedParagraph(serialized, false);
-      block.dirty = true;
-    } else if (!isDirty && !block.deleted) {
-      block.editedRaw = null;
-      block.dirty = false;
-    } else {
-      const wasMultiLine = block.raw.trim().includes('\n');
-      const serialized = serializeUnitsToLatex(units);
-      block.editedRaw = formatEditedParagraph(serialized, wasMultiLine);
-      block.dirty = true;
+      // Retain original line breaks (especially after % comments). Only split
+      // new sentences if the source already follows that convention.
+      const bySentence = /[。！？.!?][”’"']*\n/.test(block.raw) && !serialized.includes('%');
+      block.editedRaw = bySentence ? serialized.split('\n').map(line => {
+        const indent = line.match(/^[ \t]*/)[0];
+        return indent + formatEditedParagraph(line, true);
+      }).join('\n') : serialized;
     }
-    const card = blockEls.get(block.id);
-    card?.classList.toggle('is-dirty', block.dirty || block.inserted || block.deleted);
-    notifyDirty();
+    blockEls.get(block.id)?.classList.toggle('is-dirty', block.dirty);
   }
 
-  function markParagraphDeleted(block, editableEl) {
-    const card = blockEls.get(block.id);
-    const track = editableEl?._track;
-    block.deleted = true;
-    block.dirty = true;
-    if (track && track.current.length) {
-      track.current = [];
-      renderTrackedEditable(track);
+  // A split, join or multiple-paragraph replacement is one undoable change.
+  // Keep the nodes of affected paragraphs only, so undo restores chip identity
+  // and doesn't rebuild unrelated equations or discard their source editors.
+  function replaceParagraphs(first, start, last, end, parts, restore = false) {
+    const a = blocks.indexOf(first.block), b = blocks.indexOf(last.block);
+    const span = blocks.slice(a, b + 1);
+    if (restore) {
+      while (span.length < parts.length && blocks[a + span.length]?.deleted) span.push(blocks[a + span.length]);
     }
-    if (editableEl) editableEl.contentEditable = 'false';
-    card?.classList.add('is-deleted', 'is-dirty');
-    notifyDirty();
-  }
-
-  function restoreDeletedParagraph(block, editableEl) {
-    const card = blockEls.get(block.id);
-    const track = editableEl?._track;
-    block.deleted = false;
-    if (editableEl) editableEl.contentEditable = 'true';
-    card?.classList.remove('is-deleted');
-    if (track) {
-      applyTrackedUnits(track, cloneUnits(track.baseline), 0, 0, {
-        recordUndo: false,
-        restoreSelection: false,
-      });
-    } else {
-      block.editedRaw = null;
-      block.dirty = false;
-      card?.classList.remove('is-dirty');
-      notifyDirty();
+    const live = span.filter(block => !block.deleted);
+    if (a < 0 || b < a || !parts.length || live.some(block =>
+        block.kind !== 'paragraph' || block.inAbstract !== first.block.inAbstract)
+        || span.some((block, i) => i && source.slice(span[i - 1].end, block.start).trim())) {
+      say?.('选区跨过公式、标题或其他结构，请分开修改正文。');
+      return false;
     }
-    if (editableEl) setCaretEdge(editableEl, false);
-  }
-
-  function splitParagraphAtCaret(block, editableEl) {
-    const track = editableEl?._track;
-    if (!track) return;
-    const sel = getLogicalSelection(editableEl);
-    if (!sel) return;
-
-    const leftUnits = track.current.slice(0, sel.start);
-    const rightUnits = track.current.slice(sel.end);
-    const rightLatex = formatEditedParagraph(serializeUnitsToLatex(rightUnits), block.raw.trim().includes('\n'));
-
-    // Update current block (if Enter was pressed at the very end, leftUnits === current so zero spurious redline!)
-    applyTrackedUnits(track, leftUnits, leftUnits.length, leftUnits.length, {
-      undoKind: 'split',
-      prevSelStart: sel.start,
-      prevSelEnd: sel.end,
-      restoreSelection: false,
-    });
-
-    // Insert new paragraph block directly after
-    const idx = blocks.indexOf(block);
-    const newBlock = {
-      id: 'ins' + Date.now() + Math.random().toString(36).slice(2, 6),
-      kind: 'paragraph',
-      inAbstract: block.inAbstract,
-      start: block.end,
-      end: block.end,
-      raw: '',
-      editedRaw: rightLatex,
-      dirty: true,
-      inserted: true,
-      deleted: false,
-      separatorBefore: '\n\n',
+    const state = (block, node = blockEls.get(block.id)) => {
+      const track = node.querySelector('.rich-prose')._track;
+      return {block, node, track, units: track.current, base: track.markBase, deleted: block.deleted};
     };
-    blocks.splice(idx + 1, 0, newBlock);
-    const newNode = renderBlock(newBlock);
-    const curNode = blockEls.get(block.id);
-    curNode.after(newNode);
-    blockEls.set(newBlock.id, newNode);
-    notifyDirty();
-
-    const newEd = newNode.querySelector('.rich-prose');
-    if (newEd) setLogicalSelection(newEd, 0, 0, true);
-  }
-
-  function mergeParagraphWithPrev(block, editableEl) {
-    const track = editableEl?._track;
-    if (!track) return false;
-    const idx = blocks.indexOf(block);
-    let prevIdx = idx - 1;
-    while (prevIdx >= 0 && blocks[prevIdx].deleted) prevIdx--;
-    const prev = blocks[prevIdx];
-    const isEmpty = track.current.length === 0;
-
-    if (isEmpty) {
-      if (block.inserted) {
-        blocks.splice(idx, 1);
-        blockEls.get(block.id)?.remove();
-        blockEls.delete(block.id);
-        notifyDirty();
-      } else {
-        markParagraphDeleted(block, editableEl);
+    const before = span.map(block => state(block));
+    const prior = restore ? before : before.filter(row => !row.deleted);
+    const head = first.current.slice(0, start), tail = last.current.slice(end);
+    const after = [];
+    const bases = prior.map(({track}) => track.reviewBase ?? (restore ? null : track.markBase) ?? track.baseline);
+    const boundary = {type: 'char', ch: '\n', paragraph: true, fmt: ''};
+    // Moving the unchanged tail into another paragraph must not look like
+    // deleting the whole tail in one place and inserting it again in another.
+    if (parts.length > prior.length) {
+      const original = bases.at(-1);
+      let at = original.length;
+      if (tail.length) {
+        const anchor = original.indexOf(tail[0]);
+        at = anchor >= 0 ? anchor : Math.max(0, at - tail.length);
       }
-      const prevEd = prev && blockEls.get(prev.id)?.querySelector('.rich-prose');
-      if (prevEd) setCaretEdge(prevEd, true);
-      return true;
+      bases[bases.length - 1] = original.slice(0, at);
+      while (bases.length < parts.length - 1) bases.push([]);
+      bases.push(original.slice(at));
+    } else if (parts.length < prior.length) {
+      const joined = bases[parts.length - 1].slice();
+      for (let i = parts.length; i < prior.length; i++) {
+        if (!prior[i].block.inserted) joined.push(boundary);
+        for (const u of bases[i]) joined.push(u);
+      }
+      bases[parts.length - 1] = joined;
+    }
+    for (let i = 0; i < parts.length; i++) {
+      let row = prior[i];
+      if (!row) {
+        const block = {
+          id: 'ins' + crypto.randomUUID(), kind: 'paragraph', inAbstract: first.block.inAbstract,
+          start: last.block.end, end: last.block.end, raw: '', editedRaw: '', dirty: true,
+          inserted: true, deleted: false, separatorBefore: '\n\n',
+        };
+        row = state(block, renderBlock(block));
+      }
+      const units = [...(i === 0 ? head : []), ...parts[i], ...(i === parts.length - 1 ? tail : [])];
+      after.push({...row, units, base: bases[i], deleted: false});
+    }
+    const focusRow = after.at(-1);
+    const caret = focusRow.units.length - tail.length;
+    const kept = new Set(after.map(r => r.block));
+    for (const row of before) {
+      if (!row.block.inserted && !kept.has(row.block)) {
+        after.push({...row, deleted: true});
+      }
     }
 
-    if (!prev || prev.kind !== 'paragraph' || prev.inAbstract !== block.inAbstract) return false;
-    if (!block.inserted && !prev.inserted) {
-      const gap = source.slice(prev.end, block.start);
-      if (gap.trim()) return false;
+    // Hidden originals still own source ranges. Keep them between the same
+    // neighbours so the next drag or join never mistakes them for raw TeX.
+    after.sort((a, b) => a.block.start - b.block.start || a.block.end - b.block.end);
+
+    function install(from, to, focus, position) {
+      const index = blocks.indexOf(from[0].block);
+      if (index < 0) return;
+      const next = blockEls.get(blocks[index + from.length]?.id) ?? null;
+      for (const row of from) {
+        row.node.remove();
+        review.update(row.node);
+        blockEls.delete(row.block.id);
+      }
+      blocks.splice(index, from.length, ...to.map(row => row.block));
+      const frag = document.createDocumentFragment();
+      for (const row of to) {
+        const {block, node, track, units, base, deleted} = row;
+        block.deleted = node.hidden = deleted;
+        blockEls.set(block.id, node);
+        track.current = units;
+        track.markBase = base;
+        if (!deleted) renderTrackedEditable(track);
+        syncParagraphUnits(block, track.current, !unitsEqual(track.baseline, track.current));
+        frag.append(node);
+      }
+      sheet.insertBefore(frag, next);
+      for (const row of to) if (!row.deleted) review.update(row.node);
+      invalidateHeadingCache();
+      notifyDirty();
+      setLogicalSelection(focus.el, position);
+      keepCaretVisible(focus.el);
     }
-    const prevEd = blockEls.get(prev.id)?.querySelector('.rich-prose');
-    const prevTrack = prevEd?._track;
-    if (!prevTrack) return false;
-
-    const joinAt = prevTrack.current.length;
-    const mergedUnits = [...prevTrack.current, ...track.current];
-
-    if (block.inserted) {
-      blocks.splice(idx, 1);
-      blockEls.get(block.id)?.remove();
-      blockEls.delete(block.id);
-    } else {
-      markParagraphDeleted(block, editableEl);
-    }
-
-    applyTrackedUnits(prevTrack, mergedUnits, joinAt, joinAt, {
-      undoKind: 'merge',
-      prevSelStart: joinAt,
-      prevSelEnd: joinAt,
-      forceFocus: true,
-    });
+    const redo = () => install(before, after, focusRow.track, caret);
+    const undo = () => install(after, before, first, start);
+    remember({undo, redo});
+    redo();
     return true;
   }
 
-  function mergeParagraphWithNext(block, editableEl) {
-    const track = editableEl?._track;
-    if (!track) return false;
-    const idx = blocks.indexOf(block);
-    let nextIdx = idx + 1;
-    while (nextIdx < blocks.length && blocks[nextIdx].deleted) nextIdx++;
-    const next = blocks[nextIdx];
-    if (!next || next.kind !== 'paragraph' || next.inAbstract !== block.inAbstract) return false;
-    if (!next.inserted && !block.inserted && source.slice(block.end, next.start).trim()) return false;
-    const nextEd = blockEls.get(next.id)?.querySelector('.rich-prose');
-    const nextTrack = nextEd?._track;
-    if (!nextTrack) return false;
-
-    const joinAt = track.current.length;
-    const mergedUnits = [...track.current, ...nextTrack.current];
-
-    if (next.inserted) {
-      blocks.splice(nextIdx, 1);
-      blockEls.get(next.id)?.remove();
-      blockEls.delete(next.id);
-    } else {
-      markParagraphDeleted(next, nextEd);
-    }
-
-    applyTrackedUnits(track, mergedUnits, joinAt, joinAt, {
-      undoKind: 'merge',
-      prevSelStart: joinAt,
-      prevSelEnd: joinAt,
-      forceFocus: true,
-    });
-    return true;
+  function joinAtEdge(track, backward) {
+    let i = blocks.indexOf(track.block);
+    do { i += backward ? -1 : 1; } while (blocks[i]?.deleted);
+    const other = blocks[i];
+    if (other?.kind !== 'paragraph') return;
+    const neighbor = blockEls.get(other.id).querySelector('.rich-prose')._track;
+    const [first, last] = backward ? [neighbor, track] : [track, neighbor];
+    replaceParagraphs(first, first.current.length, last, 0, [[]]);
   }
 
-  // =========================================================================
-  // Block Renderers
-  // =========================================================================
+  function keepCaretVisible(ed) {
+    if (document.activeElement !== ed || container.hidden) return;
+    const selection = window.getSelection();
+    if (!selection.rangeCount || !selection.isCollapsed) return;
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    const viewport = container.getBoundingClientRect();
+    const top = stickyBar.getBoundingClientRect().bottom + 8;
+    if (!rect.height) return;
+    if (rect.top < top) container.scrollTop += rect.top - top;
+    else if (rect.bottom > viewport.bottom - 18) container.scrollTop += rect.bottom - viewport.bottom + 18;
+  }
 
   function renderMathPreview(block, previewEl) {
     previewEl.replaceChildren();
@@ -1934,6 +1419,121 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       return;
     }
     renderKatexSafe(curTex, previewEl, true);
+  }
+
+  function bindField(ed, target, sync, caption = false) {
+    const original = caption ? target.inner : target.raw;
+    const edited = caption ? 'editedInner' : 'editedRaw';
+    ed.contentEditable = 'true';
+    ed.spellcheck = false;
+    return bindTrackedEditable(ed, {
+      target, baselineRaw: original, currentRaw: target[edited] ?? original, singleLine: true,
+      onSync(units, dirty) {
+        target[edited] = dirty ? serializeUnitsToLatex(units).trim() : null;
+        target.dirty = dirty;
+        sync(target);
+      },
+    });
+  }
+
+  function textField(className, block, wrap) {
+    const ed = el('div', className);
+    bindField(ed, block, () => {
+      wrap.classList.toggle('is-dirty', block.dirty);
+      notifyDirty();
+    });
+    return ed;
+  }
+
+  // A caption or bibliography entry and its source drawer edit the same
+  // content. Re-parse only this card when switching back from raw LaTeX.
+  function sourcePanel(block, card, badge, toggle) {
+    const panel = el('div', 'rich-card-editor');
+    const area = el('textarea', 'rich-code-area');
+    const closed = toggle.textContent;
+    const targets = block.caption ? [block.caption] : block.items ?? [];
+    const isCaption = !!block.caption;
+    panel.hidden = true;
+    area.spellcheck = false;
+    panel.append(area);
+    function update() {
+      const dirty = !!blockChanges(block).length;
+      card.classList.toggle('is-dirty', dirty);
+      badge.hidden = !dirty;
+      notifyDirty();
+    }
+    function locate(raw) {
+      const parsed = parseLatexBlocks(raw).find(b => b.kind === block.kind);
+      return targets.map((target, i) => {
+        const field = isCaption ? parsed?.caption : parsed?.items?.[i];
+        if (!field || field.key !== target.key) return null;
+        return isCaption ? [field.innerStart, field.innerEnd] : [field.start, field.end];
+      });
+    }
+    function refreshFields() {
+      if (!targets.length) return;
+      const raw = block.editedRaw ?? block.raw;
+      const locations = locate(raw);
+      targets.forEach((target, i) => {
+        const track = tracks.get(target);
+        if (!track) return;
+        const range = locations[i];
+        track.el.contentEditable = String(!!range);
+        track.el.title = range ? '' : '源码结构已改变，请在源码中继续编辑或先推送。';
+        if (!range) return;
+        const value = raw.slice(...range);
+        const key = isCaption ? 'editedInner' : 'editedRaw';
+        target.dirty = value !== (isCaption ? target.inner : target.raw);
+        target[key] = target.dirty ? value : null;
+        const units = target.dirty ? latexToUnits(value) : track.baseline;
+        if (!unitsEqual(units, track.current)) {
+          track.current = units;
+          renderTrackedEditable(track);
+        }
+      });
+      review.update(card);
+    }
+    function sync(target) {
+      if (block.dirty) {
+        const range = locate(block.editedRaw)[targets.indexOf(target)];
+        if (range) {
+          const raw = block.editedRaw;
+          const value = isCaption ? target.editedInner ?? target.inner : target.editedRaw ?? target.raw;
+          block.editedRaw = raw.slice(0, range[0]) + value + raw.slice(range[1]);
+          block.dirty = block.editedRaw !== block.raw;
+        }
+      }
+      if (!panel.hidden) area.value = current();
+      update();
+    }
+    function current() {
+      return applyEdits(source, sourceEdits(source, [block]), block.start, block.end);
+    }
+    let changed = false;
+    area.addEventListener('input', () => {
+      changed = true;
+      block.editedRaw = area.value;
+      block.dirty = area.value !== block.raw;
+      if (!block.dirty) {
+        refreshFields();
+        changed = false;
+      }
+      update();
+    });
+    area.addEventListener('blur', () => {
+      if (changed) refreshFields();
+      changed = false;
+    });
+    toggle.onclick = () => {
+      panel.hidden = !panel.hidden;
+      toggle.textContent = panel.hidden ? closed : '收起源码';
+      if (panel.hidden) return;
+      area.value = current();
+      const rows = area.value.split('\n').length + 1;
+      area.rows = block.kind === 'figure' ? Math.min(16, Math.max(5, rows)) : Math.min(20, Math.max(6, rows));
+      area.focus({preventScroll: true});
+    };
+    return {panel, sync};
   }
 
   function renderBlock(block) {
@@ -1995,21 +1595,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       }
       const wrap = el('div', `rich-block rich-meta rich-meta-${block.metaType}`);
       wrap.dataset.blockId = block.id;
-      const ed = el('div', 'rich-meta-edit');
-      ed.contentEditable = 'true';
-      ed.spellcheck = false;
-      bindTrackedEditable(ed, {
-        baselineRaw: block.raw,
-        currentRaw: block.editedRaw ?? block.raw,
-        singleLine: true,
-        block,
-        onSync: (units, isDirty) => {
-          block.editedRaw = isDirty ? serializeUnitsToLatex(units).trim() : null;
-          block.dirty = isDirty;
-          wrap.classList.toggle('is-dirty', isDirty);
-          notifyDirty();
-        },
-      });
+      const ed = textField('rich-meta-edit', block, wrap);
       if (block.metaType === 'ead') {
         const row = el('div', 'rich-meta-ead-row');
         row.append(el('span', 'rich-meta-ead-label', 'Email: '), ed);
@@ -2031,21 +1617,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const wrap = el('div', 'rich-block rich-keywords-wrap');
       wrap.dataset.blockId = block.id;
       wrap.append(el('span', 'rich-keywords-tag', '关键词 · Keywords'));
-      const ed = el('div', 'rich-keywords-edit');
-      ed.contentEditable = 'true';
-      ed.spellcheck = false;
-      bindTrackedEditable(ed, {
-        baselineRaw: block.raw,
-        currentRaw: block.editedRaw ?? block.raw,
-        singleLine: true,
-        block,
-        onSync: (units, isDirty) => {
-          block.editedRaw = isDirty ? serializeUnitsToLatex(units).trim() : null;
-          block.dirty = isDirty;
-          wrap.classList.toggle('is-dirty', isDirty);
-          notifyDirty();
-        },
-      });
+      const ed = textField('rich-keywords-edit', block, wrap);
       wrap.append(ed);
       return wrap;
     }
@@ -2057,21 +1629,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       if (block.displayNum) {
         wrap.append(el('span', 'rich-heading-num', block.displayNum));
       }
-      const ed = el('div', 'rich-heading-edit');
-      ed.contentEditable = 'true';
-      ed.spellcheck = false;
-      bindTrackedEditable(ed, {
-        baselineRaw: block.raw,
-        currentRaw: block.editedRaw ?? block.raw,
-        singleLine: true,
-        block,
-        onSync: (units, isDirty) => {
-          block.editedRaw = isDirty ? serializeUnitsToLatex(units).trim() : null;
-          block.dirty = isDirty;
-          wrap.classList.toggle('is-dirty', isDirty);
-          notifyDirty();
-        },
-      });
+      const ed = textField('rich-heading-edit', block, wrap);
       wrap.append(ed);
       return wrap;
     }
@@ -2079,21 +1637,12 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (block.kind === 'paragraph') {
       const wrap = el('div', 'rich-block rich-para-wrap'
         + (block.inAbstract ? ' is-abstract' : '')
-        + (block.inserted ? ' is-inserted is-dirty' : '')
-        + (block.deleted ? ' is-deleted is-dirty' : ''));
+        + (block.inserted ? ' is-inserted is-dirty' : ''));
       wrap.dataset.blockId = block.id;
 
       if (block.inserted) {
-        const insTag = el('span', 'rich-para-rev-pill is-ins', '新增段落');
+        const insTag = el('span', 'rich-para-rev-pill is-ins', '分段');
         wrap.append(insTag);
-      } else {
-        const delBar = el('div', 'rich-para-del-bar');
-        delBar.append(el('span', 'rich-para-rev-pill is-del', '已删除段落（推送编辑后移除）'));
-        const restoreBtn = el('button', 'rich-para-restore-btn', '恢复段落');
-        restoreBtn.type = 'button';
-        restoreBtn.onclick = () => restoreDeletedParagraph(block, p);
-        delBar.append(restoreBtn);
-        wrap.append(delBar);
       }
 
       const p = el('div', 'rich-prose');
@@ -2106,7 +1655,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         currentRaw: block.deleted ? '' : (block.editedRaw ?? block.raw),
         singleLine: false,
         block,
-        onSync: (units, isDirty) => syncParagraphUnits(block, units, isDirty),
+        onSync: (units, isDirty) => { syncParagraphUnits(block, units, isDirty); notifyDirty(); },
       });
       wrap.append(p);
       return wrap;
@@ -2207,13 +1756,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       headActions.append(askBtn, toggleBtn);
       head.append(headActions);
 
-      const syncFigDirty = () => {
-        const dirty = !!(block.dirty || block.caption?.dirty);
-        card.classList.toggle('is-dirty', dirty);
-        revBadge.hidden = !dirty;
-        notifyDirty();
-      };
-
+      const {panel, sync} = sourcePanel(block, card, revBadge, toggleBtn);
       const gallery = el('div', 'rich-figure-gallery');
       gallery.title = '点击图片可展开源码（支持快捷键提问或批注）';
       for (const img of block.images || []) {
@@ -2240,57 +1783,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       if (block.caption) {
         capRow.append(el('span', 'rich-caption-prefix', figNum + '：'));
         const capEdit = el('div', 'rich-caption-edit');
-        capEdit.contentEditable = 'true';
-        capEdit.spellcheck = false;
-        bindTrackedEditable(capEdit, {
-          baselineRaw: block.caption.inner,
-          currentRaw: block.caption.editedInner ?? block.caption.inner,
-          singleLine: true,
-          block: null,
-          onSync: (units, isDirty) => {
-            block.caption.editedInner = isDirty ? serializeUnitsToLatex(units).trim() : null;
-            block.caption.dirty = isDirty;
-            syncFigDirty();
-          },
-        });
+        bindField(capEdit, block.caption, sync, true);
         capRow.append(capEdit);
       }
-
-      const editorWrap = el('div', 'rich-card-editor');
-      editorWrap.hidden = true;
-      const area = el('textarea', 'rich-code-area');
-      area.spellcheck = false;
-      area.addEventListener('input', () => {
-        block.editedRaw = area.value;
-        block.dirty = area.value !== block.raw;
-        syncFigDirty();
-      });
-      editorWrap.append(area);
-
-      const openFigSource = () => {
-        if (editorWrap.hidden) {
-          let curRaw = block.editedRaw ?? block.raw;
-          if (!block.dirty && block.caption?.dirty && block.caption.editedInner !== null) {
-            const relStart = block.caption.innerStart - block.start;
-            const relEnd = block.caption.innerEnd - block.start;
-            curRaw = block.raw.slice(0, relStart) + block.caption.editedInner + block.raw.slice(relEnd);
-          }
-          area.value = curRaw;
-          area.rows = Math.min(16, Math.max(5, curRaw.split('\n').length + 1));
-          editorWrap.hidden = false;
-          toggleBtn.textContent = '收起源码';
-          area.focus({preventScroll: true});
-        } else {
-          editorWrap.hidden = true;
-          toggleBtn.textContent = '源码';
-        }
-      };
-      toggleBtn.onclick = openFigSource;
-      gallery.addEventListener('click', openFigSource);
-
+      gallery.addEventListener('click', toggleBtn.onclick);
       card.append(head, gallery);
       if (block.caption) card.append(capRow);
-      card.append(editorWrap);
+      card.append(panel);
       return card;
     }
 
@@ -2315,31 +1814,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       headActions.append(askBtn, toggleBtn);
       head.append(headActions);
 
-      const syncTabDirty = () => {
-        const dirty = !!(block.dirty || block.caption?.dirty);
-        card.classList.toggle('is-dirty', dirty);
-        revBadge.hidden = !dirty;
-        notifyDirty();
-      };
-
+      const {panel, sync} = sourcePanel(block, card, revBadge, toggleBtn);
       card.append(head);
       if (block.caption) {
         const capRow = el('div', 'rich-caption-row');
         capRow.append(el('span', 'rich-caption-prefix', tabNum + '：'));
         const capEdit = el('div', 'rich-caption-edit');
-        capEdit.contentEditable = 'true';
-        capEdit.spellcheck = false;
-        bindTrackedEditable(capEdit, {
-          baselineRaw: block.caption.inner,
-          currentRaw: block.caption.editedInner ?? block.caption.inner,
-          singleLine: true,
-          block: null,
-          onSync: (units, isDirty) => {
-            block.caption.editedInner = isDirty ? serializeUnitsToLatex(units).trim() : null;
-            block.caption.dirty = isDirty;
-            syncTabDirty();
-          },
-        });
+        bindField(capEdit, block.caption, sync, true);
         capRow.append(capEdit);
         card.append(capRow);
       }
@@ -2356,7 +1837,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
           for (const cellTex of rowCells) {
             const cellEl = document.createElement(rIdx === 0 && hasHeader ? 'th' : 'td');
             const cleanCell = cellTex.replace(/^\\multicolumn\{\d+\}\{[^}]*\}\{([\s\S]*)\}$/, '$1');
-            renderTokensInto(cellEl, cleanCell, () => {}, true);
+            renderTokensInto(cellEl, cleanCell);
             for (const c of cellEl.querySelectorAll('.rich-chip')) c.style.pointerEvents = 'none';
             tr.append(cellEl);
           }
@@ -2366,36 +1847,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         tableWrap.append(tbl);
         card.append(tableWrap);
       }
-
-      const editorWrap = el('div', 'rich-card-editor');
-      editorWrap.hidden = true;
-      const area = el('textarea', 'rich-code-area');
-      area.spellcheck = false;
-      area.addEventListener('input', () => {
-        block.editedRaw = area.value;
-        block.dirty = area.value !== block.raw;
-        syncTabDirty();
-      });
-      editorWrap.append(area);
-      toggleBtn.onclick = () => {
-        if (editorWrap.hidden) {
-          let curRaw = block.editedRaw ?? block.raw;
-          if (!block.dirty && block.caption?.dirty && block.caption.editedInner !== null) {
-            const relStart = block.caption.innerStart - block.start;
-            const relEnd = block.caption.innerEnd - block.start;
-            curRaw = block.raw.slice(0, relStart) + block.caption.editedInner + block.raw.slice(relEnd);
-          }
-          area.value = curRaw;
-          area.rows = Math.min(20, Math.max(6, curRaw.split('\n').length + 1));
-          editorWrap.hidden = false;
-          toggleBtn.textContent = '收起源码';
-          area.focus({preventScroll: true});
-        } else {
-          editorWrap.hidden = true;
-          toggleBtn.textContent = '编辑表格源码';
-        }
-      };
-      card.append(editorWrap);
+      card.append(panel);
       return card;
     }
 
@@ -2420,19 +1872,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
           li.append(el('span', 'rich-list-label', labelPattern.replace(/\\arabic\*/g, String(++number))));
         }
         const ed = el('span', 'rich-list-item-edit');
-        ed.contentEditable = 'true';
-        ed.spellcheck = false;
-        bindTrackedEditable(ed, {
-          baselineRaw: item.raw,
-          currentRaw: item.editedRaw ?? item.raw,
-          singleLine: true,
-          block: null,
-          onSync: (units, isDirty) => {
-            item.editedRaw = isDirty ? serializeUnitsToLatex(units).trim() : null;
-            item.dirty = isDirty;
-            wrap.classList.toggle('is-dirty', block.items.some(it => it.dirty));
-            notifyDirty();
-          },
+        bindField(ed, item, () => {
+          wrap.classList.toggle('is-dirty', block.items.some(it => it.dirty));
+          notifyDirty();
         });
         li.append(ed);
         listEl.append(li);
@@ -2463,13 +1905,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       head.append(heading, actions);
       section.append(head);
 
-      const syncBibDirty = () => {
-        const dirty = !!(block.dirty || block.items?.some(it => it.dirty));
-        section.classList.toggle('is-dirty', dirty);
-        revBadge.hidden = !dirty;
-        notifyDirty();
-      };
-
+      const {panel, sync} = sourcePanel(block, section, revBadge, toggleBtn);
       const listEl = el('ol', 'rich-bib-list');
       (block.items || []).forEach((item, idx) => {
         const li = el('li', 'rich-bib-item');
@@ -2478,19 +1914,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         const badge = el('span', 'rich-bib-num', formatBibItemBadge(item, idx, numbers.citations));
         badge.title = item.key ? `引用键：\\cite{${item.key}}` : '';
         const ed = el('div', 'rich-bib-text');
-        ed.contentEditable = 'true';
-        ed.spellcheck = false;
-        bindTrackedEditable(ed, {
-          baselineRaw: item.raw,
-          currentRaw: item.editedRaw ?? item.raw,
-          singleLine: true,
-          block: null,
-          onSync: (units, isDirty) => {
-            item.editedRaw = isDirty ? serializeUnitsToLatex(units).trim() : null;
-            item.dirty = isDirty;
-            syncBibDirty();
-          },
-        });
+        bindField(ed, item, sync);
         li.append(badge, ed);
         listEl.append(li);
       });
@@ -2500,43 +1924,8 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         section.append(listEl);
       }
 
-      const editorWrap = el('div', 'rich-card-editor rich-bib-editor');
-      editorWrap.hidden = true;
-      const area = el('textarea', 'rich-code-area');
-      area.spellcheck = false;
-      area.addEventListener('input', () => {
-        block.editedRaw = area.value;
-        block.dirty = area.value !== block.raw;
-        syncBibDirty();
-      });
-      editorWrap.append(area);
-
-      toggleBtn.onclick = () => {
-        if (editorWrap.hidden) {
-          let curRaw = block.editedRaw ?? block.raw;
-          if (!block.dirty && block.items?.some(it => it.dirty && it.editedRaw !== null)) {
-            let patched = '';
-            let cursor = block.start;
-            for (const it of block.items) {
-              if (it.dirty && it.editedRaw !== null && it.editedRaw !== it.raw) {
-                patched += source.slice(cursor, it.start) + it.editedRaw;
-                cursor = it.end;
-              }
-            }
-            patched += source.slice(cursor, block.end);
-            curRaw = patched;
-          }
-          area.value = curRaw;
-          area.rows = Math.min(20, Math.max(6, curRaw.split('\n').length + 1));
-          editorWrap.hidden = false;
-          toggleBtn.textContent = '收起源码';
-          area.focus({preventScroll: true});
-        } else {
-          editorWrap.hidden = true;
-          toggleBtn.textContent = '源码';
-        }
-      };
-      section.append(editorWrap);
+      panel.classList.add('rich-bib-editor');
+      section.append(panel);
       return section;
     }
 
@@ -2570,7 +1959,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
           const badge = el('span', 'rich-bib-num', formatBibItemBadge(entry, idx, numbers.citations));
           badge.title = entry.key ? `引用键：\\cite{${entry.key}}` : '';
           const textEl = el('div', 'rich-bib-text is-readonly');
-          renderTokensInto(textEl, cleanBblDisplayLatex(entry.raw || ''), () => {}, true);
+          renderTokensInto(textEl, cleanBblDisplayLatex(entry.raw || ''));
           for (const c of textEl.querySelectorAll('.rich-chip')) c.style.pointerEvents = 'none';
           li.append(badge, textEl);
           listEl.append(li);
@@ -2657,9 +2046,59 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     return card;
   }
 
-  // =========================================================================
-  // Keyboard Shortcuts & Context Menu inside Rich Editor
-  // =========================================================================
+  // Keyboard Shortcuts & Context Menu inside Rich Editor.
+  function pastedParagraphs(payload, text) {
+    if (payload?.kind === 'blocks' && Array.isArray(payload.blocks)) {
+      return payload.blocks.map(part => Array.isArray(part.units)
+        ? cloneUnits(part.units) : parseInlineTextToUnits(part.text || part.tex || ''));
+    }
+    if (payload?.kind === 'units' && Array.isArray(payload.units)) return [cloneUnits(payload.units)];
+    return text.split(/\n(?:[ \t]*\n)+/).map(part => parseInlineTextToUnits(part));
+  }
+
+  function selectedParagraphs() {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    if (range.commonAncestorContainer !== sheet) return null;
+    const editorAt = node => (node.nodeType === Node.TEXT_NODE ? node.parentElement : node)
+      ?.closest?.('.rich-prose')?._track;
+    const first = editorAt(range.startContainer), last = editorAt(range.endContainer);
+    if (!first || !last || first === last) return null;
+    const start = getLogicalOffset(first.el, range.startContainer, range.startOffset);
+    const end = getLogicalOffset(last.el, range.endContainer, range.endOffset, true);
+    return parts => replaceParagraphs(first, start, last, end, parts);
+  }
+
+  // Handle a cross-host selection before either contenteditable can consume
+  // just its own half of the event.
+  sheet.addEventListener('paste', e => {
+    const replace = selectedParagraphs();
+    if (!replace || !e.clipboardData) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+    const payload = readClipboardRichPayload(e.clipboardData, text);
+    if (text || payload) replace(pastedParagraphs(payload, text));
+  }, true);
+
+  sheet.addEventListener('keydown', e => {
+    if (e.isComposing || !['Backspace', 'Delete', 'Enter'].includes(e.key)) return;
+    const replace = selectedParagraphs();
+    if (!replace) return;
+    e.preventDefault();
+    e.stopPropagation();
+    replace(e.key === 'Enter' ? [[], []] : [[]]);
+  }, true);
+
+  sheet.addEventListener('beforeinput', e => {
+    if (!e.cancelable || e.isComposing || e.inputType !== 'insertText' || !e.data) return;
+    const replace = selectedParagraphs();
+    if (!replace) return;
+    e.preventDefault();
+    e.stopPropagation();
+    replace([parseInlineTextToUnits(e.data)]);
+  }, true);
 
   function collectSelectedSheetSlices() {
     const sel = window.getSelection();
@@ -2695,6 +2134,8 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   function deleteCrossBlockSelection(slices) {
     if (!slices?.length) return false;
+    const replace = selectedParagraphs();
+    if (replace) return replace([[]]);
     let focusTarget = null;
     let focusAt = 0;
     for (const item of slices) {
@@ -2728,7 +2169,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         const units = slices[0].parts[0].units;
         writeClipboardEvent(e, text, {kind: 'units', units: cloneUnits(units)});
       } else {
-        writeClipboardEvent(e, text, {kind: 'blocks', blocks: slices.map(s => ({kind: s.kind, text: s.text, tex: s.tex}))});
+        writeClipboardEvent(e, text, {kind: 'blocks', blocks: slices.map(s => ({kind: s.kind, text: s.text, tex: s.tex, units: s.parts?.length === 1 ? s.parts[0].units : undefined}))});
       }
       return;
     }
@@ -2748,7 +2189,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const slices = collectSelectedSheetSlices();
     if (!slices) return;
     const text = slices.map(s => s.text).filter(Boolean).join('\n\n');
-    writeClipboardEvent(e, text, {kind: 'blocks', blocks: slices.map(s => ({kind: s.kind, text: s.text, tex: s.tex}))});
+    writeClipboardEvent(e, text, {kind: 'blocks', blocks: slices.map(s => ({kind: s.kind, text: s.text, tex: s.tex, units: s.parts?.length === 1 ? s.parts[0].units : undefined}))});
     deleteCrossBlockSelection(slices);
   });
 
@@ -2774,7 +2215,14 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       void onSave?.();
       return;
     }
-    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.isComposing && !e.target?.matches?.('textarea, input')) {
+    if (e.defaultPrevented || e.isComposing || e.target?.matches?.('textarea, input')) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && ['z', 'y'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      if (e.key.toLowerCase() === 'z') stepHistory(undoStack, redoStack, 'undo');
+      else stepHistory(redoStack, undoStack, 'redo');
+      return;
+    }
+    if (e.key === 'Backspace' || e.key === 'Delete') {
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed) {
         const slices = collectSelectedSheetSlices();
@@ -2972,10 +2420,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     return true;
   }
 
-  // =========================================================================
-  // Public API
-  // =========================================================================
-
+  // Public API.
   function captureScrollAnchor() {
     if (container.hidden || container.clientHeight <= 0 || !blocks.length) return lastScrollAnchor;
     const scrollTop = container.scrollTop;
@@ -3063,9 +2508,14 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const normalized = String(nextSource || '').replace(/\r\n?/g, '\n');
     const nums = getNumbers?.() || {};
     const nextNumSig = `${Object.keys(nums.labels || {}).length}:${Object.keys(nums.citations || {}).length}:${(nums.bibliography || []).length}`;
-    if (!force && version === sourceVersion && path === sourcePath && nextNumSig === loadedNumSig && blocks.length) return;
+    if (!force && path === sourcePath && (dirtyCount() || editing())) return;
+    if (!force && normalized === source && path === sourcePath && nextNumSig === loadedNumSig && blocks.length) {
+      sourceVersion = version;
+      return;
+    }
     loadedNumSig = nextNumSig;
     const samePath = !sourcePath || path === sourcePath;
+    const caret = samePath ? captureCaret(normalized) : null;
     const savedAnchor = samePath
       ? (captureScrollAnchor() || (lastVisibleScrollTop ? {path: sourcePath, scrollTop: lastVisibleScrollTop, source} : null))
       : null;
@@ -3081,6 +2531,8 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     undoStack = [];
     redoStack = [];
 
+    checkpoint = null;
+    tracks = new WeakMap();
     source = normalized;
     sourcePath = path || '';
     sourceVersion = version || '';
@@ -3094,8 +2546,10 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       blockEls.set(b.id, node);
       frag.append(node);
     }
+    review.clear();
     sheet.replaceChildren(frag);
     invalidateHeadingCache();
+    if (caret) restoreCaret(caret);
     if (savedAnchor) {
       pendingScrollRestore = savedAnchor;
       restoreScroll();
@@ -3105,6 +2559,101 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => invalidateLayoutCache()).observe(sheet);
+  }
+
+  function captureCaret(nextSource) {
+    const active = document.activeElement;
+    const card = active?.closest?.('.rich-block');
+    if (!card || !sheet.contains(card)) return null;
+    const track = active._track;
+    const textarea = active.matches('textarea');
+    const sel = textarea ? {start: active.selectionStart, end: active.selectionEnd} : getLogicalSelection(active);
+    if ((!track && !textarea) || !sel) return null;
+    const block = blocks.find(b => b.id === card.dataset.blockId);
+    if (!block) return null;
+    const type = textarea ? 'textarea' : '[contenteditable="true"]';
+    const index = Array.from(card.querySelectorAll(type)).indexOf(active);
+    // Several new paragraphs can share the same source coordinate. Count
+    // their actual serialized lengths first, then account for external edits.
+    const preceding = sourceEdits(source, blocks.slice(0, blocks.indexOf(block)));
+    let start = block.start;
+    for (const edit of preceding) start += edit.text.length - (edit.end - edit.start);
+    if (block.inserted) start += (block.separatorBefore ?? '\n\n').length;
+    const offset = mapOffset(start, textEdits(assemble(), nextSource));
+    return {type, index, offset, kind: block.kind, sel, value: textarea ? active.value : track.current};
+  }
+
+  function restoreCaret({type, index, offset, kind, sel, value}) {
+    let best, distance = Infinity;
+    for (const b of blocks) {
+      if (b.kind !== kind) continue;
+      const diff = b.start <= offset && offset < b.end ? 0 : Math.abs(b.start - offset);
+      if (diff < distance) { best = b; distance = diff; }
+    }
+    const field = best && blockEls.get(best.id)?.querySelectorAll(type)[index];
+    if (!field) return;
+    if (field._track) {
+      const changes = diffUnits(value, field._track.current);
+      const edits = [];
+      let pos = 0;
+      for (const run of changes) {
+        if (run.op === 'added') edits.push({start: pos, end: pos, text: run.units});
+        else {
+          if (run.op === 'deleted') edits.push({start: pos, end: pos + run.units.length, text: ''});
+          pos += run.units.length;
+        }
+      }
+      setLogicalSelection(field, mapOffset(sel.start, edits), mapOffset(sel.end, edits));
+    } else {
+      const details = field.closest('details');
+      if (details) details.open = true;
+      const box = field.closest('.rich-card-editor');
+      if (box?.hidden) box.closest('.rich-block')?.querySelector('.rich-card-actions button:last-child, .rich-meta-kv-display')?.click();
+      if (!field.getClientRects().length) return;
+      const edits = textEdits(value, field.value);
+      field.focus({preventScroll: true});
+      field.setSelectionRange(mapOffset(sel.start, edits), mapOffset(sel.end, edits));
+    }
+  }
+
+  function getSnapshot() {
+    if (composing) throw new Error('请先完成输入法选字。');
+    // A keystroke after Ctrl+S starts a new undo group even on a slow save.
+    if (undoStack.length) undoStack.at(-1).ts = 0;
+    const before = checkpoint?.local ?? source;
+    const structural = blocks.some(b => b.inserted || b.deleted);
+    const edits = checkpoint || structural ? null : sourceEdits(source, blocks, tracks);
+    const after = edits ? applyEdits(source, edits) : assemble();
+    const units = new Map();
+    for (const ed of sheet.querySelectorAll('[contenteditable]')) {
+      if (ed._track) units.set(ed._track, ed._track.current);
+    }
+    return {path: sourcePath, version: sourceVersion, before, after, edits, units,
+      stamps: new Map(blocks.map(b => [b, stamp(b)]))};
+  }
+
+  // Confirm the exact local snapshot that was sent, never whatever happens
+  // to be in the editor when the IDE replies. With newer typing keep the DOM,
+  // selection and IME session, and rebase the next push from that snapshot.
+  function acknowledge(sent, saved) {
+    if (sent.path !== sourcePath) return;
+    if (!editing() && assemble() === sent.after) {
+      load(saved.text, sent.path, saved.version, true);
+      return;
+    }
+    checkpoint = {local: sent.after, saved: saved.text, version: saved.version, stamps: sent.stamps};
+    const active = document.activeElement;
+    const caret = active?._track && !editing() ? getLogicalSelection(active) : null;
+    for (const [track, units] of sent.units) {
+      if (!track.el.isConnected || track.reviewBase === units) continue;
+      track.reviewBase = units;
+      if (track.composing || activeChip?.track === track) continue;
+      if (track.changes.length || track.current !== units) renderTrackedEditable(track);
+    }
+    notifyDirty();
+    review.clear();
+    for (const card of sheet.querySelectorAll('.rich-block.is-dirty')) review.update(card);
+    if (caret) setLogicalSelection(active, caret.start, caret.end);
   }
 
   function assemble() {
@@ -3132,7 +2681,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const box = chipNode.getBoundingClientRect();
     if (block.dirty || block.inserted || block.deleted) return {dirty: true, selectionText: tex, box};
     const sameChips = [...editableEl.querySelectorAll('.rich-chip')]
-      .filter(c => !c.closest('.rich-rev-del') && c.dataset.tex === tex);
+      .filter(c => c.dataset.tex === tex);
     const nth = Math.max(0, sameChips.indexOf(chipNode));
     const slice = source.slice(block.start, block.end);
     let pos = -1, from = 0;
@@ -3237,7 +2786,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const frag = range.cloneContents();
       const tmp = el('div');
       tmp.append(frag);
-      const needleTex = serializeInlineDom(tmp).trim();
+      const needleTex = serializeUnitsToLatex(extractUnitsFromDom(tmp)).trim();
       const rawSlice = source.slice(scopeStart, scopeEnd);
       const exactAt = needleTex ? rawSlice.indexOf(needleTex) : -1;
       if (exactAt >= 0) {
@@ -3361,7 +2910,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   function summarizeTrack(track) {
     if (!track) return '';
-    const ops = diffUnits(track.baseline, track.current);
+    const ops = diffUnits(track.reviewBase ?? track.markBase ?? track.baseline, track.current);
     const del = ops.find(o => o.op === 'deleted')?.units;
     const add = ops.find(o => o.op === 'added')?.units;
     const fmtSnip = units => unitsToPlainText(units).replace(/\s+/g, ' ').trim().slice(0, 18);
@@ -3379,8 +2928,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const dirtyItem = (b.kind === 'list' || b.kind === 'bibliography')
         ? b.items?.find(it => it.dirty && it.editedRaw !== null && it.editedRaw !== it.raw)
         : null;
-      const isModified = !!(b.deleted || b.inserted || (b.dirty && b.editedRaw !== null && b.editedRaw !== b.raw) || hasCap || dirtyItem);
-      if (!isModified) continue;
+      if (!pending(b)) continue;
       index++;
       let anchorOffset = b.start;
       let action = '修订';
@@ -3537,6 +3085,11 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     captureSelection,
     revealAtEvent,
     closePopovers: closeChipPopover,
-    getSnapshot: () => ({path: sourcePath, version: sourceVersion, before: source, after: assemble()}),
+    resolveConflicts: changes => resolveConflicts(stickyBar, changes),
+    setSaving(busy) {
+      btnRevert.disabled = busy;
+      btnRevert.title = busy ? '正在推送，仍可继续输入和逐处撤销' : '撤销全部未推送的修订';
+    },
+    editing, getSnapshot, acknowledge,
   };
 }

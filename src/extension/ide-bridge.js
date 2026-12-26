@@ -31,6 +31,12 @@ const chatTargets = {
     },
 };
 
+function installedClients(vscode) {
+    return Object.entries(chatTargets)
+        .filter(([, provider]) => provider.extensions.some(id => vscode.extensions.getExtension(id)))
+        .map(([id]) => id);
+}
+
 function normalizeShortcut(value) {
     if (typeof value !== 'string') return '';
     const parts = value.trim().toLowerCase().split('+').map(s => s.trim()).filter(Boolean);
@@ -235,17 +241,15 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
             return {...provider, command: provider.commands[0], useNativeDirect: true};
         }
 
-        // 1. Resolve from user's configured VS Code keybindings.json for the custom shortcut
-        const byUserKey = await commandFromUserKeybindings(shortcut, availableSet);
-        if (byUserKey) return {...provider, command: byUserKey, useNativeDirect: false};
-
-        // 2. Resolve from the client extension's contributed default keybindings
-        const byExtKey = commandFromExtensionKeybindings(installed, shortcut, availableSet);
-        if (byExtKey) return {...provider, command: byExtKey, useNativeDirect: false};
-
-        // 3. Fallback to official extension / built-in commands
-        const official = (provider.commands || []).find(cmd => availableSet.has(cmd));
-        if (official) return {...provider, command: official, useNativeDirect: false};
+        // A shortcut can invoke entirely different commands in two profiles.
+        // Only use it as a preference among this client's selection commands.
+        const candidates = new Set(provider.commands.filter(cmd => availableSet.has(cmd)));
+        const preferred = shortcut && shortcut !== '自动'
+            ? await commandFromUserKeybindings(shortcut, candidates)
+                || commandFromExtensionKeybindings(installed, shortcut, candidates)
+            : null;
+        const command = preferred || candidates.values().next().value;
+        if (command) return {...provider, command, useNativeDirect: false};
 
         if (!installed.length && !provider.builtInOk) {
             throw new Error('当前 VS Code 没有启用 ' + provider.name + ' 扩展。');
@@ -335,22 +339,54 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
         const name=osPath.basename(doc.uri.fsPath);
         const normalize=text=>text.replace(/\r\n?/g,'\n');
         const disk=async()=>normalize(new TextDecoder('utf-8',{fatal:true}).decode(await fs.readFile(doc.uri.fsPath)));
-        const dirtyError=()=>new Error(name+' 在 VS Code 中有未保存的修改，未写入 TeXPin 编辑。');
-        if(doc.isDirty)throw dirtyError();
-        const version=doc.version, current=await disk();
-        if(doc.isDirty)throw dirtyError();
-        const text=normalize(doc.getText());
-        if(text===after&&current===after)return {ok:true,message:'已保存到 '+name+'。'};
-        if(doc.version!==version||text!==before||current!==before)
-            throw new Error(name+' 已在外部改动。本次未覆盖文件，请复制当前编辑后重新打开 TeXPin。');
-        const edit=new vscode.WorkspaceEdit();
-        const replacement=doc.eol===vscode.EndOfLine.CRLF?after.replace(/\n/g,'\r\n'):after;
-        edit.replace(doc.uri,new vscode.Range(doc.positionAt(0),doc.positionAt(doc.getText().length)),replacement);
-        if(!await vscode.workspace.applyEdit(edit))throw new Error('VS Code 未能应用编辑。');
-        if(await disk()!==before||normalize(doc.getText())!==after)
-            throw new Error('推送期间源码发生变化，未继续保存。请检查 VS Code 中的内容。');
-        if(!await doc.save()||await disk()!==after)
-            throw new Error('未能确认保存到 '+name+'。请检查 VS Code 中的内容。');
+        const dirtyError = () => new Error(name+' 在 VS Code 有未保存的更改。富文本草稿已保留，可继续编辑，保存源码后再推送即可。');
+        const changed = () => Object.assign(new Error(name+' 已更新，草稿已保留。'), {code:'SOURCE_CHANGED'});
+        const {textEdits} = await import('../webview/editor/diff.mjs');
+        if (doc.isDirty) throw dirtyError();
+        const version = doc.version, current = await disk();
+        if (doc.isDirty) throw dirtyError();
+        const text = normalize(doc.getText());
+        if (text === after && current === after) return {ok:true,message:'已保存到 '+name+'。'};
+        if (doc.version !== version || text !== before || current !== before) throw changed();
+
+        // Send only the changed ranges as one VS Code undo step. Positions in
+        // the browser use LF and UTF-16; VS Code may store the file with CRLF.
+        const crlf = doc.eol === vscode.EndOfLine.CRLF;
+        let cursor = 0, extra = 0;
+        const at = offset => {
+            if (crlf) while (cursor < offset) if (text[cursor++] === '\n') extra++;
+            return doc.positionAt(offset + extra);
+        };
+        const patches = textEdits(before, after).map(patch => ({
+            range: new vscode.Range(at(patch.start), at(patch.end)),
+            text: crlf ? patch.text.replace(/\n/g, '\r\n') : patch.text,
+        }));
+        if (await disk() !== before || doc.version !== version || doc.isDirty) throw changed();
+        // VS Code minimizes WorkspaceEdit again for visible editors. This can
+        // strip a shared high surrogate (e.g. 𝑥 → 𝑦). TextEditor.edit keeps
+        // our grapheme boundaries without changing focus or opening a tab.
+        const visible = vscode.window.visibleTextEditors.find(editor => editor.document === doc);
+        let applied;
+        if (visible) {
+            applied = await visible.edit(builder => {
+                for (const patch of patches) builder.replace(patch.range, patch.text);
+            });
+        } else {
+            const edit = new vscode.WorkspaceEdit();
+            for (const patch of patches) edit.replace(doc.uri, patch.range, patch.text);
+            applied = await vscode.workspace.applyEdit(edit);
+        }
+        if (!applied) {
+            if (!doc.isDirty && doc.version !== version) throw changed();
+            throw new Error('VS Code 未能应用编辑，富文本草稿已保留。');
+        }
+        const saved = await disk();
+        if (normalize(doc.getText()) !== after || (saved !== before && saved !== after)) {
+            throw new Error('写入期间源码再次变化，未继续保存。请核对 VS Code 中的更改，富文本草稿已保留。');
+        }
+        if ((doc.isDirty && !await doc.save()) || await disk() !== after) {
+            throw new Error('未能确认保存到 '+name+'。请核对 VS Code 中的更改，富文本草稿已保留。');
+        }
         return {ok:true,message:'已保存到 '+name+'。'};
     }
 
@@ -406,14 +442,16 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
             let faults=0, activeWatch=false;
             while (!disposed&&connection.alive&&faults<3) {
                 try {
-                    const data=await route(session,'ide-next',{claim:!activeWatch||connection.force,force:connection.force});
+                    const claim = !activeWatch || connection.force;
+                    const clients = claim && vscode.extensions ? installedClients(vscode) : undefined;
+                    const data=await route(session,'ide-next',{claim,force:connection.force,clients});
                     connection.force=false;
                     activeWatch=Boolean(data.bound);
                     if(data.job) {
                         const job=data.job;
                         let result;
                         try {result=await processEvent(job,connection.column);}
-                        catch(error){result={ok:false,message:String(error?.message||error)}; output.appendLine('PDF → VS Code: '+result.message);}
+                        catch(error){result={ok:false,code:error?.code,message:String(error?.message||error)}; output.appendLine('PDF → VS Code: '+result.message);}
                         await route(session,'ide-finish',{id:job.id,...result});
                     }
                     faults=0;
@@ -427,4 +465,4 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
     return {watch, processEvent, dispose(){disposed=true;for(const active of watches.values())active.alive=false;watches.clear();}};
 }
 
-module.exports={makeIdeBridge,exactOffset,annotationText};
+module.exports={makeIdeBridge,exactOffset,annotationText,installedClients};

@@ -19,17 +19,27 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from texpin_project import Project, SOURCES, project_source, snapshot
+from texpin_project import MAX_SOURCE, Project, SOURCES, project_source, snapshot
 
-HERE = Path(__file__).resolve().parent
+SERVER = Path(__file__).resolve().parent
+ROOT = SERVER.parents[1]
+WEB = ROOT / "src/webview"
+# Keep the HTTP allowlist and the reload fingerprint in sync.
+SHELL = frozenset((
+    "index.html", "shell.mjs", "shell.css", "navigation.mjs", "selection.mjs",
+    "review-ui.mjs", "client.mjs", "style.css", "draft-hooks.mjs", "markdown.mjs",
+    "editor/latex-blocks.mjs", "editor/rich-editor.mjs", "editor/editor.css",
+    "editor/positions.mjs", "editor/review.mjs", "editor/prose.mjs", "editor/diff.mjs", "editor/merge.mjs",
+))
 PREFIX = "/__paperpdf/"
-BRIDGE_PROTOCOL = 33  # The standalone preview owns its entire runtime.
+BRIDGE_PROTOCOL = 34  # The standalone preview owns its entire runtime.
 try:
-    EXT_VERSION = json.loads((HERE / "package.json").read_text(encoding="utf-8")).get("version", "")
+    EXT_VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version", "")
 except Exception:
     EXT_VERSION = ""
 MAX_JSON = 8 * 1024 * 1024
 CLIENT = re.compile(r"[0-9a-f]{32}")
+AI_CLIENTS = ("codex", "antigravity", "claude", "copilot")
 LEASE_SECONDS = 45
 HANDOFF_SECONDS = 4.5
 HISTORY_RECEIPT = re.compile(
@@ -90,8 +100,6 @@ def compile_safely(build, attempt, force):
             for file, content in saved.items():
                 if not file.is_file() or file.read_bytes() != content:
                     file.write_bytes(content)
-
-
 
 
 def write_json(target, value):
@@ -164,10 +172,10 @@ def parse_receipt_indices(spec, total):
 
 def compute_build_id():
     digest = hashlib.sha256()
-    for name in ("bridge.py", "texpin_project.py", "index.html", "shell.mjs", "shell.css", "navigation.mjs",
-                 "selection.mjs", "draft-hooks.mjs", "markdown.mjs", "client.mjs", "review-ui.mjs", "style.css",
-                 "latex-blocks.mjs", "rich-editor.mjs"):
-        file = HERE / name
+    files = [SERVER / "bridge.py", SERVER / "texpin_project.py"]
+    files.extend(WEB / name for name in sorted(SHELL))
+    for file in files:
+        name = file.relative_to(ROOT).as_posix()
         if file.is_file():
             digest.update(name.encode("utf-8"))
             digest.update(b"\0")
@@ -240,6 +248,7 @@ class Workbench:
         self.stopping = False
         self.inflight = 0
         self.ide_host = None
+        self.clients = getattr(args, "clients", None)
         self.ide_seen = 0.0
         self.ide_jobs = {}
         self.path = args.storage / (args.key + ".draft.json")
@@ -692,6 +701,8 @@ class Workbench:
             if self.ide_host != host:
                 return {"bound":False}
             self.ide_seen=now
+            if isinstance(body.get("clients"), list):
+                self.clients = ",".join(c for c in AI_CLIENTS if c in body["clients"]) or "none"
             for job in self.ide_jobs.values():
                 if job["state"]=="queued" and now-job["created"]<28:
                     job["state"],job["host"]="working",host
@@ -708,7 +719,11 @@ class Workbench:
                     self.rollback_batch(job["id"])
                 elif job.get("batch_count"):
                     message = (message + f" 已登记归档票据（{job['batch_count']} 条），归档后将自动更新 PDF。")[:1500]
+            if job["action"] == "push-source" and body.get("code") == "SOURCE_CHANGED":
+                job["code"] = "SOURCE_CHANGED"
             job.update(state="done", ok=ok, message=message)
+            # Avoid retaining entire manuscripts in completed IDE tickets.
+            job["where"] = None
             return {"ok":True}
         raise ValueError("Unknown IDE route.")
 
@@ -741,13 +756,15 @@ class Workbench:
             before, after = body.get("before"), body.get("after")
             if not isinstance(before, str) or not isinstance(after, str) or before == after:
                 raise ValueError("没有需要推送的源码改动。")
+            if any(len(text.encode("utf-8")) > MAX_SOURCE for text in (before, after)):
+                raise ValueError("推送前后的单个源文件均不能超过 8 MiB，草稿已保留。")
             path = str(self.edit_source())
             if self.ide_target(body.get("path")) != path:
                 raise ValueError("当前主文件已切换，未写入编辑。")
             where={"path":path, "before":before, "after":after}
         elif action in ("attach","direct"):
             target = body.get("target")
-            if target not in ("codex", "antigravity", "claude", "copilot"):
+            if target not in AI_CLIENTS:
                 raise ValueError("请选择有效的对话框。")
             raw_shortcut = body.get("shortcut")
             shortcut = raw_shortcut.strip()[:64] if isinstance(raw_shortcut, str) else ""
@@ -832,7 +849,7 @@ class Workbench:
                 job=self.ide_jobs.get(body.get("id"))
                 if job is None or job["client"]!=client:
                     raise ValueError("VS Code 操作已过期。")
-                return {k:job[k] for k in ("state","ok","message") if k in job}
+                return {k:job[k] for k in ("state","ok","message","code") if k in job}
             if route == "restore":
                 cleared = self.consume_archived()
                 return {**self.restore_data(), "cleared":cleared}
@@ -859,7 +876,6 @@ class Workbench:
                     self.forward_cond.notify_all()
                     break
         self.server.shutdown()
-
 
 
 class Preferences:
@@ -922,9 +938,6 @@ MIME = {".html": "text/html; charset=utf-8", ".mjs": "text/javascript; charset=u
         ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
         ".wasm": "application/wasm", ".woff2": "font/woff2", ".json": "application/json; charset=utf-8"}
 IMAGES = {".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"}
-SHELL = frozenset(("index.html", "shell.mjs", "shell.css", "navigation.mjs", "selection.mjs",
-                   "review-ui.mjs", "client.mjs", "style.css", "draft-hooks.mjs", "markdown.mjs",
-                   "latex-blocks.mjs", "rich-editor.mjs"))
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
@@ -975,18 +988,22 @@ def bind(args):
                 return False
             return True
 
-        def read_json(self):
+        def read_json(self, route):
             if self.headers.get("Origin") != wb.url[:-1] or self.headers.get_content_type() != "application/json":
                 raise PermissionError("只允许同源本地请求。")
             try:
                 length = int(self.headers.get("Content-Length", 0))
             except ValueError:
                 length = 0
-            if not 0 < length <= MAX_JSON:
+            # A push carries two UTF-8 sources, with JSON-escaped TeX commands.
+            limit = MAX_SOURCE * 4 + 4096 if route == PREFIX + "ide" else MAX_JSON
+            if not 0 < length <= limit:
                 raise ValueError("请求内容过大或为空。")
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("请求必须为 JSON 对象。")
+            if length > MAX_JSON and body.get("action") != "push-source":
+                raise ValueError("请求内容过大。")
             return body
 
         def send_file(self, file, cache="no-store"):
@@ -1073,12 +1090,15 @@ def bind(args):
                 if route == "/":
                     with wb.lock:
                         wb.mark()
-                    return self.send_file(HERE / "index.html")
+                    return self.send_file(WEB / "index.html")
                 if route == "/favicon.ico":
                     self.headers_for(204, "image/x-icon", 0)
                     return
                 if route == "/preferences":
-                    return self.reply(200, self.server.preferences.read())
+                    preferences = self.server.preferences.read()
+                    if wb.clients is not None:
+                        preferences["detected-ai-clients"] = wb.clients
+                    return self.reply(200, preferences)
                 if route == "/pdf":
                     revision = parse_qs(request.query).get("revision", [""])[0]
                     if not CLIENT.fullmatch(revision):
@@ -1102,9 +1122,9 @@ def bind(args):
                 if route.startswith(PREFIX):
                     name = route[len(PREFIX):]
                     if name in SHELL and name != "index.html":
-                        return self.send_file(HERE / name)
+                        return self.send_file(WEB / name)
                 if route.startswith("/vendor/"):
-                    root = HERE / "vendor"
+                    root = ROOT / "vendor"
                     file = (root / route[len("/vendor/"):]).resolve()
                     if file.is_relative_to(root) and file.is_file():
                         return self.send_file(file, "public, max-age=3600")
@@ -1119,7 +1139,7 @@ def bind(args):
                 return
             route = urlsplit(self.path).path
             try:
-                body = self.read_json()
+                body = self.read_json(route)
             except PermissionError as error:
                 return self.reply(403, {"error": str(error)})
             except (ValueError, UnicodeError) as error:
@@ -1186,6 +1206,7 @@ def main():
     parser.add_argument("--token", required=True)
     parser.add_argument("--scheme", default="vscode")
     parser.add_argument("--preferences", type=Path)
+    parser.add_argument("--clients")
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
@@ -1195,8 +1216,11 @@ def main():
     args.file = args.file.resolve(strict=True)
     if args.file.suffix.casefold() not in SOURCES or not args.file.is_file():
         parser.error("Choose a project .tex or Markdown file.")
-    missing = [name for name in ("index.html", "vendor/pdfjs/build/pdf.mjs", "vendor/pdfjs/build/pdf.worker.mjs",
-                                 "vendor/pdfjs/web/pdf_viewer.mjs") if not (HERE / name).is_file()]
+    required = [WEB / name for name in SHELL]
+    required.extend(ROOT / "vendor" / name for name in (
+        "pdfjs/build/pdf.mjs", "pdfjs/build/pdf.worker.mjs", "pdfjs/web/pdf_viewer.mjs",
+        "katex/katex.mjs", "dompurify/purify.mjs", "marked/marked.mjs"))
+    missing = [str(file.relative_to(ROOT)) for file in required if not file.is_file()]
     if missing:
         parser.error("TeXPin package is incomplete: " + ", ".join(missing))
     server, wb = bind(args)

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="/__paperpdf/style.css">
   <link rel="stylesheet" href="/__paperpdf/shell.css">
+  <link rel="stylesheet" href="/__paperpdf/editor/editor.css">
   <script type="module" src="/__paperpdf/shell.mjs"></script>
 </head>
 <body data-theme="paper-white" data-color="light">
@@ -49,6 +50,7 @@
     </div>
 
     <div class="toolbar-center">
+      <button type="button" id="rich-log-open" hidden>编译日志</button>
       <span id="status" role="status" aria-live="polite">正在打开…</span>
       <span id="pan-hint" role="status" hidden data-l="panHelp">空格拖动 · Alt + 空格缩放</span>
     </div>
