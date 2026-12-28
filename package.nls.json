@@ -1,0 +1,9 @@
+{
+  "description": "Review, edit and annotate LaTeX papers alongside the compiled PDF in VS Code.",
+  "chooseViewer": "Choose PDF Viewer",
+  "openInEditor": "Open Paper in TeXPin",
+  "syncFromEditor": "Go to Current Source Line in Preview",
+  "pythonPath": "Absolute path to Python 3.10 or later. Leave empty to detect Python automatically.",
+  "sumatraCommand": "Path to the SumatraPDF executable. Leave empty to use the LaTeX Workshop setting.",
+  "sumatraArgs": "Command-line arguments for SumatraPDF. %PDF% expands to the path of the compiled PDF."
+}

@@ -1,17 +1,18 @@
+import {bindUI, tr} from '../i18n.mjs';
 import {serializeUnitsToLatex} from './latex-blocks.mjs';
 import {unitsToPlainText} from './positions.mjs';
 
 export function el(tag, className = '', text = '') {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text) node.textContent = text;
+  if (text) bindUI(node, text);
   return node;
 }
 
 function action(label, title, click) {
   const button = el('button', 'rich-review-action', label);
   button.type = 'button';
-  button.title = title;
+  bindUI(button, title, 'title');
   button.onclick = click;
   button.onpointerdown = e => e.preventDefault();
   return button;
@@ -71,7 +72,13 @@ export function reviewGroups(ops, previous = []) {
   return groups;
 }
 
-function describe(change) {
+function describe(change, en = false) {
+  if (en) return [
+    change.removed && change.removed + ' deleted',
+    change.written && change.written + ' inserted',
+    change.paragraphs && 'paragraphs merged',
+    change.format && 'formatting changed',
+  ].filter(Boolean).join(', ');
   return [
     change.removed && '删除 ' + change.removed,
     change.written && '新增 ' + change.written,
@@ -87,8 +94,12 @@ function numberMarker(change, number) {
   change.number = number;
   marker.firstElementChild.dataset.number = number;
   const label = '第 ' + number + ' 处，' + describe(change);
-  marker.setAttribute('aria-label', label + '，查看明细');
-  marker.title = label + (change.preview ? '\n原文：' + change.preview : '') + '\n点击查看修订';
+  const english = 'Change ' + number + ', ' + describe(change, true);
+  bindUI(marker, [label + '，查看明细', english + ', show details'], 'aria-label');
+  bindUI(marker, [
+    label + (change.preview ? '\n原文：' + change.preview : '') + '\n点击查看修订',
+    english + (change.preview ? '\nOriginal: ' + change.preview : '') + '\nClick to review'
+  ], 'title');
 }
 
 function changeRow(track, change, revert, renderChips) {
@@ -97,12 +108,13 @@ function changeRow(track, change, revert, renderChips) {
   const body = el('div', 'rich-change-body');
   const old = change.runs.filter(r => r.op !== 'added').flatMap(r => r.units);
   const format = change.format;
-  const jump = action(String(change.number), '定位到正文中的第 ' + change.number + ' 处修订', () => {
+  const jumpLabel = ['定位到正文中的第 ' + change.number + ' 处修订', 'Go to change ' + change.number + ' in the text'];
+  const jump = action(String(change.number), jumpLabel, () => {
     change.marker.scrollIntoView({block: 'center', inline: 'nearest'});
     flash(change.marker);
   });
   jump.classList.add('rich-change-number');
-  jump.setAttribute('aria-label', jump.title);
+  bindUI(jump, jumpLabel, 'aria-label');
   row.append(jump);
   function line(kind, label) {
     const line = el('div', 'rich-change-line is-' + kind);
@@ -115,18 +127,18 @@ function changeRow(track, change, revert, renderChips) {
         renderChips(span, run.units);
       } else {
         const text = format ? serializeUnitsToLatex(run.units) : unitsToPlainText(run.units);
-        span.textContent = text === '\n' ? '段落标记 ¶' : text.trim() ? text : '␣'.repeat(text.length);
+        bindUI(span, text === '\n' ? ['段落标记 ¶', 'Paragraph break ¶'] : text.trim() ? text : '␣'.repeat(text.length));
       }
       content.append(span);
     }
     line.append(el('span', 'rich-change-label', label), content);
     body.append(line);
   }
-  if (change.deleted) line('deleted', (pair ? '改前' : '删除') + (change.removed ? ' −' + change.removed : ''));
-  if (change.added) line('added', (pair ? '改后' : '新增') + (change.written ? ' +' + change.written : ''));
+  if (change.deleted) line('deleted', (pair ? ['改前', 'Before'] : ['删除', 'Deleted']).map(s => s + (change.removed ? ' −' + change.removed : '')));
+  if (change.added) line('added', (pair ? ['改后', 'After'] : ['新增', 'Added']).map(s => s + (change.written ? ' +' + change.written : '')));
   row.append(body);
   if (!track.block?.deleted && track.el.isContentEditable) {
-    row.append(action('还原', '仅还原这处修订', () => revert(track, change, old)));
+    row.append(action(['还原', 'Revert'], ['仅还原这处修订', 'Revert this change only'], () => revert(track, change, old)));
   }
   return row;
 }
@@ -142,7 +154,7 @@ function flash(node) {
 export function mountReview({container, sheet, invalidate, revert, renderChips}) {
   const modes = el('div', 'rich-review-modes');
   modes.setAttribute('role', 'group');
-  modes.setAttribute('aria-label', '修订显示');
+  bindUI(modes, ['修订显示', 'Show changes'], 'aria-label');
   const details = new Map();
   const rows = new WeakMap();
 
@@ -172,11 +184,12 @@ export function mountReview({container, sheet, invalidate, revert, renderChips})
       }
     }
     if (!list || !count) return;
-    list.setAttribute('aria-label', '本段修订明细');
+    bindUI(list, ['本段修订明细', 'Changes in this paragraph'], 'aria-label');
     if (count > 1) {
-      const summary = el('div', 'rich-change-summary', '共 ' + count + ' 处');
-      if (removed) summary.append(el('span', 'is-deleted', '删除 ' + removed));
-      if (written) summary.append(el('span', 'is-added', '新增 ' + written));
+      const summary = el('div', 'rich-change-summary');
+      summary.append(el('span', '', ['共 ' + count + ' 处', count + ' changes']));
+      if (removed) summary.append(el('span', 'is-deleted', ['删除 ' + removed, removed + ' deleted']));
+      if (written) summary.append(el('span', 'is-added', ['新增 ' + written, written + ' added']));
       list.prepend(summary);
     }
     card.after(list);
@@ -200,9 +213,9 @@ export function mountReview({container, sheet, invalidate, revert, renderChips})
     invalidate();
   }
   for (const [mode, name, title] of [
-    ['all', '全部', '显示修订明细，改前与改后分行对照'],
-    ['simple', '简洁', '只显示修订编号和新增文字，点编号查看明细'],
-    ['clean', '无标记', '只看修改后的正文，继续编辑并保留修订'],
+    ['all', ['全部', 'All'], ['显示修订明细，改前与改后分行对照', 'Show the original and revised text on separate lines']],
+    ['simple', ['简洁', 'Simple'], ['只显示修订编号和新增文字，点编号查看明细', 'Show change numbers and insertions. Click a number for details']],
+    ['clean', ['无标记', 'Clean'], ['只看修改后的正文，继续编辑并保留修订', 'Hide markup and keep tracking changes']],
   ]) {
     const button = action(name, title, () => show(mode));
     button.dataset.mode = mode;
@@ -244,7 +257,7 @@ export function mountRevisionIndex(toolbar, status, entries) {
   const pane = el('aside', 'rich-revision-index');
   pane.hidden = true;
   pane.id = 'rich-revision-index';
-  pane.setAttribute('aria-label', '未推送的修订');
+  bindUI(pane, ['未推送的修订', 'Pending changes'], 'aria-label');
   status.setAttribute('aria-controls', pane.id);
   status.setAttribute('aria-expanded', 'false');
   const head = el('div', 'rich-revision-head');
@@ -254,7 +267,7 @@ export function mountRevisionIndex(toolbar, status, entries) {
     status.setAttribute('aria-expanded', 'false');
     list.replaceChildren();
   };
-  head.append(el('strong', '', '未推送的修订'), action('关闭', '关闭修订列表', close));
+  head.append(el('strong', '', ['未推送的修订', 'Pending changes']), action(['关闭', 'Close'], ['关闭修订列表', 'Close the list of changes'], close));
   pane.append(head, list);
   toolbar.append(pane);
   function refresh() {
@@ -264,12 +277,12 @@ export function mountRevisionIndex(toolbar, status, entries) {
     const frag = document.createDocumentFragment();
     for (const {node, label, restore} of entries()) {
       const row = el('div', 'rich-revision-row');
-      const jump = action(label, '定位到' + label, () => {
+      const jump = action(label, tr('定位到', 'Go to ') + label, () => {
         close();
         node.scrollIntoView({block: 'center', inline: 'nearest'});
         flash(node);
       });
-      row.append(jump, action('还原', '仅还原这处修订', restore));
+      row.append(jump, action(['还原', 'Revert'], ['仅还原这处修订', 'Revert this change only'], restore));
       frag.append(row);
     }
     list.replaceChildren(frag);
@@ -287,6 +300,7 @@ export function mountRevisionIndex(toolbar, status, entries) {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !pane.hidden) close();
   });
+  document.addEventListener('texpin-language', refresh);
   return refresh;
 }
 
@@ -295,7 +309,7 @@ export function mountRevisionIndex(toolbar, status, entries) {
 export function resolveConflicts(host, conflicts) {
   return new Promise(resolve => {
     const pane = el('section', 'rich-conflicts');
-    pane.setAttribute('aria-label', '合并重叠修订');
+    bindUI(pane, ['合并重叠修订', 'Resolve conflicting edits'], 'aria-label');
     const head = el('div', 'rich-conflict-head');
     const count = el('strong');
     const body = el('div', 'rich-conflict-body');
@@ -304,20 +318,21 @@ export function resolveConflicts(host, conflicts) {
     const drafts = new Map();
     let index = 0;
     const close = result => { pane.remove(); resolve(result); };
-    const cancel = action('稍后处理', '取消本次推送，保留完整草稿', () => close(null));
-    const prev = action('上一处', '上一处重叠修订', () => { index--; draw(); });
-    const next = action('下一处', '下一处重叠修订', () => { index++; draw(); });
-    const save = action('合并并推送', '核对最新源码后推送本次快照', () => close(choices.map(c => c.text)));
+    const cancel = action(['稍后处理', 'Decide later'], ['取消本次推送，保留完整草稿', 'Cancel and keep the entire draft'], () => close(null));
+    const prev = action(['上一处', 'Previous'], ['上一处重叠修订', 'Previous conflict'], () => { index--; draw(); });
+    const next = action(['下一处', 'Next'], ['下一处重叠修订', 'Next conflict'], () => { index++; draw(); });
+    const save = action(['合并并推送', 'Merge and apply'], ['核对最新源码后推送本次快照', 'Check the latest source and apply these edits'], () => close(choices.map(c => c.text)));
     save.classList.add('is-primary');
     head.append(count, cancel);
     footer.append(prev, next, save);
     function draw() {
       const c = conflicts[index];
-      count.textContent = '同一处被修改 · ' + (index + 1) + ' / ' + conflicts.length + '　原稿第 ' + c.line + ' 行';
+      const position = (index + 1) + ' / ' + conflicts.length;
+      bindUI(count, ['同一处被修改 · ' + position + '　原稿第 ' + c.line + ' 行', 'Conflict ' + position + ' · Original line ' + c.line]);
       const context = el('div', 'rich-conflict-context');
-      context.append(c.before, el('mark', '', c.original || '〔插入位置〕'), c.after);
+      context.append(c.before, el('mark', '', c.original || ['〔插入位置〕', '[Insertion point]']), c.after);
       const field = el('textarea', 'rich-conflict-input');
-      field.setAttribute('aria-label', '手动合并这一处的 TeX 源码');
+      bindUI(field, ['手动合并这一处的 TeX 源码', 'Edit the merged TeX source here'], 'aria-label');
       field.rows = 2;
       field.spellcheck = false;
       field.value = drafts.get(index) ?? c.mine;
@@ -326,13 +341,13 @@ export function resolveConflicts(host, conflicts) {
         choices[index] = {kind, text};
         refresh();
       };
-      for (const [kind, name, value] of [['mine', '采用我的修改', c.mine], ['theirs', '采用最新源码', c.theirs]]) {
+      for (const [kind, name, value] of [['mine', ['采用我的修改', 'Use my edits'], c.mine], ['theirs', ['采用最新源码', 'Use latest source'], c.theirs]]) {
         const button = action('', name, () => choose(kind, value));
         button.dataset.choice = kind;
-        button.append(el('strong', '', name), el('span', '', value || '〔删除〕'));
+        button.append(el('strong', '', name), el('span', '', value || ['〔删除〕', '[Deleted]']));
         options.append(button);
       }
-      const manual = action('采用手动合并', '仅替换上面高亮的范围', () => choose('manual', field.value));
+      const manual = action(['采用手动合并', 'Use manual merge'], ['仅替换上面高亮的范围', 'Replace only the highlighted range'], () => choose('manual', field.value));
       manual.dataset.choice = 'manual';
       field.oninput = () => { drafts.set(index, field.value); choose('manual', field.value); };
       const custom = el('div', 'rich-conflict-custom');

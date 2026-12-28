@@ -1,6 +1,10 @@
 'use strict';
 
 const osPath = require('node:path');
+const {AsyncLocalStorage} = require('node:async_hooks');
+// Simultaneous papers can have different preview languages.
+const language = new AsyncLocalStorage();
+const tr = (zh, en) => language.getStore() === 'en' ? en : zh;
 const fs = require('node:fs/promises');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const chatTargets = {
@@ -122,16 +126,16 @@ function describeSelection(value) {
     if(letters.length<=32)return '“'+text+'”';
     const first=letters.slice(0,12).join('').trimEnd();
     const last=letters.slice(-12).join('').trimStart();
-    return '从“'+first+'”到“'+last+'”';
+    return tr('从“'+first+'”到“'+last+'”', 'from “'+first+'” to “'+last+'”');
 }
 function selectionNote({selection,note,draftSelection}) {
-    return '选中的文字为'+describeSelection(selection)+(draftSelection?'（含未推送修订；行号对应当前已保存源码）':'')+'\n'+note;
+    return tr('选中的文字为', 'Selected text: ')+describeSelection(selection)+(draftSelection?tr('（含未推送修订；行号对应当前已保存源码）', ' (includes pending edits, line numbers refer to the saved source)'):'')+'\n'+note;
 }
 function annotationText(anchors) {
     return anchors.map((target, i) => {
         const {name,from,to,approximate}=target;
-        const location = name+' (line '+from+(to===from?'':'–'+to)+')'+(approximate?'（近似定位）':'');
-        return '#'+(i+1)+' '+location+'：'+selectionNote(target);
+        const location = name+' (line '+from+(to===from?'':'–'+to)+')'+(approximate?tr('（近似定位）', ' (approximate location)'):'');
+        return '#'+(i+1)+' '+location+tr('：', ': ')+selectionNote(target);
     }).join('\n\n');
 }
 
@@ -142,11 +146,11 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
     const route = (session, name, body={})=>api(session,name,{token:session.token,host,...body});
 
     async function nativeDocument(root,p) {
-        if (!vscode.workspace.isTrusted) throw new Error('请在受信任的 VS Code 工作区使用源码定位。');
+        if (!vscode.workspace.isTrusted) throw new Error(tr('请在受信任的 VS Code 工作区使用源码定位。', 'Open a trusted VS Code workspace to navigate to source.'));
         const actual = await fs.realpath(p);
         const actualRoot = await fs.realpath(root);
         if (!contains(actualRoot,actual) || !/\.(tex|md|markdown)$/i.test(actual)) {
-            throw new Error('该源码不属于当前 PDF 工程。');
+            throw new Error(tr('该源码不属于当前 PDF 工程。', 'This source file is outside the current PDF project.'));
         }
         return vscode.workspace.openTextDocument(vscode.Uri.file(actual));
     }
@@ -173,7 +177,7 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
             if (wanted === undefined || line>=doc.lineCount || doc.lineAt(line).text!==wanted) {
                 const matches = [];
                 if (wanted?.trim()) for(let i=0;i<doc.lineCount;i++) if(doc.lineAt(i).text===wanted)matches.push(i);
-                if(matches.length!==1)throw new Error('VS Code 有未保存的更改，旧 PDF 的行号无法可靠对应。请先保存，然后刷新 PDF。');
+                if(matches.length!==1)throw new Error(tr('VS Code 有未保存的更改，旧 PDF 的行号无法可靠对应。请先保存，然后刷新 PDF。', 'Unsaved changes in VS Code prevent reliable navigation. Save the source and refresh the PDF.'));
                 line=matches[0];
             }
         }
@@ -181,7 +185,8 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
         const ch = Math.min(Math.max(0,where.column-1),doc.lineAt(line).text.length);
         const pos = new vscode.Position(line,ch);
         await showRange(doc,new vscode.Range(pos,pos),stored);
-        return {ok:true,message:'已在 VS Code 定位到 '+osPath.basename(doc.uri.fsPath)+' 第 '+(line+1)+' 行。'};
+        return {ok:true,message:tr('已在 VS Code 定位到 '+osPath.basename(doc.uri.fsPath)+' 第 '+(line+1)+' 行。',
+            `Opened ${osPath.basename(doc.uri.fsPath)} at line ${line+1} in VS Code.`)};
     }
 
     async function commandFromUserKeybindings(shortcut, availableSet) {
@@ -226,7 +231,7 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
 
     async function targetProvider(destination, direct = false, shortcut = '') {
         const provider = Object.hasOwn(chatTargets, destination) ? chatTargets[destination] : null;
-        if (!provider) throw new Error('无效的对话框。');
+        if (!provider) throw new Error(tr('无效的对话框。', 'Invalid chat target.'));
         const installed = (provider.extensions || [])
             .map(id => vscode.extensions.getExtension(id))
             .filter(Boolean);
@@ -252,9 +257,11 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
         if (command) return {...provider, command, useNativeDirect: false};
 
         if (!installed.length && !provider.builtInOk) {
-            throw new Error('当前 VS Code 没有启用 ' + provider.name + ' 扩展。');
+            throw new Error(tr('当前 VS Code 没有启用 ' + provider.name + ' 扩展。', provider.name + ' is not enabled in this VS Code window.'));
         }
-        throw new Error('未找到 ' + provider.name + (shortcut ? '（快捷键 ' + shortcut + '）' : '') + ' 对应的添加选区命令，请在 VS Code 中确认扩展与快捷键设置。');
+        const key = shortcut && shortcut !== '自动' ? shortcut : '';
+        throw new Error(tr('未找到 ' + provider.name + (key ? '（快捷键 ' + key + '）' : '') + ' 对应的添加选区命令，请在 VS Code 中确认扩展与快捷键设置。',
+            'Could not find a command to attach a selection in ' + provider.name + (key ? ' (' + key + ')' : '') + '. Check your VS Code extensions and keyboard shortcuts.'));
     }
 
     async function resolveRecords(root, records) {
@@ -264,7 +271,7 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
             const text=doc.getText().replace(/\r\n/g,'\n');
             const at=doc.isDirty&&!row.quote.trim()?null:exactOffset(text,row.quote,row.start,row.end,row.sourceContext);
             if (at===null) {
-                throw new Error(osPath.basename(doc.uri.fsPath)+' 的选区已经变化或不唯一，请在 PDF 中重新定位。');
+                throw new Error(osPath.basename(doc.uri.fsPath)+tr(' 的选区已经变化或不唯一，请在 PDF 中重新定位。', ' has changed or contains multiple matches. Select the passage in the PDF again.'));
             }
             // Calculate offsets on the canonical newline form. Position itself belongs to the native editor.
             const position=offset=>{
@@ -301,16 +308,17 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
         } catch (error) {
             // Retain all notes and their line numbers even if a native integration call fails.
             await vscode.env.clipboard.writeText(text);
-            throw new Error(provider.name+' 未能附上全部源码选区。完整批注已复制。'+error.message);
+            throw new Error(provider.name+tr(' 未能附上全部源码选区。完整批注已复制。', ' could not attach every source selection. All notes have been copied. ')+error.message);
         }
         await vscode.env.clipboard.writeText(text);
-        const message='源码选区已交给 '+provider.name+'。批注已复制，在该对话框按 Ctrl+V 粘贴。';
+        const message=tr('源码选区已交给 '+provider.name+'。批注已复制，在该对话框按 Ctrl+V 粘贴。',
+            'Source selections attached in '+provider.name+'. Press Ctrl+V in the chat to paste your notes.');
         void vscode.window.showInformationMessage(message);
         return {ok:true,message};
     }
 
     async function direct(root, records, column, destination, shortcut='') {
-        if (records.length!==1) throw new Error('请选择一处 PDF 文字。');
+        if (records.length!==1) throw new Error(tr('请选择一处 PDF 文字。', 'Select one passage in the PDF.'));
         const [target]=await resolveRecords(root,records);
         const provider=await targetProvider(destination,true,shortcut);
         if (provider.useNativeDirect && provider.directCommands) {
@@ -322,31 +330,32 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
                 },selectionNote(target));
                 await vscode.commands.executeCommand(send);
             } catch (error) {
-                throw new Error(provider.name+' 未确认发送。请先检查当前对话和输入框，避免重复提交。'+(error?.message ? ' '+error.message : ''));
+                throw new Error(provider.name+tr(' 未确认发送。请先检查当前对话和输入框，避免重复提交。', ' did not confirm delivery. Check the chat and input box before sending again.')+(error?.message ? ' '+error.message : ''));
             }
-            return {ok:true,message:'已提交到当前 '+provider.name+' 对话。'};
+            return {ok:true,message:tr('已提交到当前 '+provider.name+' 对话。','Sent to the current '+provider.name+' chat.')};
         }
         await attachSelection(target,column,provider);
         await vscode.env.clipboard.writeText(selectionNote(target));
-        const message='已附上 TeX 源码选区，并复制选中文字和输入原文。在当前 '+provider.name+' 对话框按 Ctrl+V 粘贴。';
+        const message=tr('已附上 TeX 源码选区，并复制选中文字和输入原文。在当前 '+provider.name+' 对话框按 Ctrl+V 粘贴。',
+            'TeX source attached. Press Ctrl+V in the current '+provider.name+' chat to paste the selection and your note.');
         void vscode.window.showInformationMessage(message);
         return {ok:true,message};
     }
 
     async function pushSource(root, {path, before, after}) {
         const doc=await nativeDocument(root,path);
-        if(!/\.tex$/i.test(doc.uri.fsPath))throw new Error('只能推送 .tex 文件。');
+        if(!/\.tex$/i.test(doc.uri.fsPath))throw new Error(tr('只能推送 .tex 文件。', 'Edits can only be applied to .tex files.'));
         const name=osPath.basename(doc.uri.fsPath);
         const normalize=text=>text.replace(/\r\n?/g,'\n');
         const disk=async()=>normalize(new TextDecoder('utf-8',{fatal:true}).decode(await fs.readFile(doc.uri.fsPath)));
-        const dirtyError = () => new Error(name+' 在 VS Code 有未保存的更改。富文本草稿已保留，可继续编辑，保存源码后再推送即可。');
-        const changed = () => Object.assign(new Error(name+' 已更新，草稿已保留。'), {code:'SOURCE_CHANGED'});
+        const dirtyError = () => new Error(name+tr(' 在 VS Code 有未保存的更改。富文本草稿已保留，可继续编辑，保存源码后再推送即可。', ' has unsaved changes in VS Code. You can keep editing your draft. Save the source, then apply your edits.'));
+        const changed = () => Object.assign(new Error(name+tr(' 已更新，草稿已保留。', ' has changed. Your draft is safe.')), {code:'SOURCE_CHANGED'});
         const {textEdits} = await import('../webview/editor/diff.mjs');
         if (doc.isDirty) throw dirtyError();
         const version = doc.version, current = await disk();
         if (doc.isDirty) throw dirtyError();
         const text = normalize(doc.getText());
-        if (text === after && current === after) return {ok:true,message:'已保存到 '+name+'。'};
+        if (text === after && current === after) return {ok:true,message:tr('已保存到 '+name+'。', 'Saved to '+name+'.')};
         if (doc.version !== version || text !== before || current !== before) throw changed();
 
         // Send only the changed ranges as one VS Code undo step. Positions in
@@ -378,26 +387,30 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
         }
         if (!applied) {
             if (!doc.isDirty && doc.version !== version) throw changed();
-            throw new Error('VS Code 未能应用编辑，富文本草稿已保留。');
+            throw new Error(tr('VS Code 未能应用编辑，富文本草稿已保留。', 'VS Code could not apply your edits. Your draft is safe.'));
         }
         const saved = await disk();
         if (normalize(doc.getText()) !== after || (saved !== before && saved !== after)) {
-            throw new Error('写入期间源码再次变化，未继续保存。请核对 VS Code 中的更改，富文本草稿已保留。');
+            throw new Error(tr('写入期间源码再次变化，未继续保存。请核对 VS Code 中的更改，富文本草稿已保留。', 'Saving stopped because the source changed again. Check your changes in VS Code. Your draft is safe.'));
         }
         if ((doc.isDirty && !await doc.save()) || await disk() !== after) {
-            throw new Error('未能确认保存到 '+name+'。请核对 VS Code 中的更改，富文本草稿已保留。');
+            throw new Error(tr('未能确认保存到 '+name+'。请核对 VS Code 中的更改，富文本草稿已保留。',
+                'Could not confirm that '+name+' was saved. Check the changes in VS Code. Your draft is safe.'));
         }
-        return {ok:true,message:'已保存到 '+name+'。'};
+        return {ok:true,message:tr('已保存到 '+name+'。', 'Saved to '+name+'.')};
     }
 
-    async function processEvent(job, column) {
+    function processEvent(job, column) {
+        return language.run(job.language, () => handleEvent(job, column));
+    }
+    async function handleEvent(job, column) {
         if(job.action==='choose-project'){
             await nativeDocument(job.root,job.where.path);
-            const picked=await vscode.window.showOpenDialog({title:'选择论文主文件',defaultUri:vscode.Uri.file(job.root),
-                filters:{'LaTeX 或 Markdown':['tex','md','markdown']},canSelectFiles:true,canSelectMany:false});
+            const picked=await vscode.window.showOpenDialog({title:tr('选择论文主文件', 'Choose the main file'),defaultUri:vscode.Uri.file(job.root),
+                filters:{[tr('LaTeX 或 Markdown', 'LaTeX or Markdown')]:['tex','md','markdown']},canSelectFiles:true,canSelectMany:false});
             if(!picked?.[0])return {ok:true,message:''};
             if(picked[0].scheme!=='file'||!/\.(tex|md|markdown)$/i.test(picked[0].fsPath))
-                throw new Error('请选择本机的 .tex 或 Markdown 文件。');
+                throw new Error(tr('请选择本机的 .tex 或 Markdown 文件。', 'Choose a local .tex or Markdown file.'));
             return {ok:true,message:await fs.realpath(picked[0].fsPath)};
         }
         if(job.action==='editor-cursor'){
@@ -412,7 +425,7 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
         if(job.action==='open-pdf'){
             const doc=await nativeDocument(job.root,job.where.path);
             await openCompiledPdf(doc.uri.fsPath);
-            return {ok:true,message:'已在 SumatraPDF 打开工程编译的 PDF。'};
+            return {ok:true,message:tr('已在 SumatraPDF 打开工程编译的 PDF。', 'Opened the compiled PDF in SumatraPDF.')};
         }
         if(job.action==='reveal')return reveal(job.root,job.where,column);
         if(job.action==='attach')return attach(job.root,job.records,column,job.target,job.shortcut||'');
@@ -422,10 +435,11 @@ function makeIdeBridge(vscode, api, output, openCompiledPdf, keybindingsPath = '
             const doc = await nativeDocument(job.root, job.where.path);
             const files=vscode.workspace.textDocuments.filter(d=>d.uri.scheme==='file'&&d.isDirty
                 && (normal(d.uri.fsPath)===normal(doc.uri.fsPath) || (/\.(tex|bib|cls|sty|bst)$/i.test(d.uri.fsPath)&&contains(job.root,d.uri.fsPath))));
-            if(files.length)throw new Error('请先在 VS Code 保存 '+osPath.basename(files[0].uri.fsPath)+'，再刷新 PDF。');
-            return {ok:true,message:'正在读取 VS Code 已保存的源码。'};
+            if(files.length)throw new Error(tr('请先在 VS Code 保存 '+osPath.basename(files[0].uri.fsPath)+'，再刷新 PDF。',
+                'Save '+osPath.basename(files[0].uri.fsPath)+' in VS Code before refreshing the PDF.'));
+            return {ok:true,message:tr('正在读取 VS Code 已保存的源码。', 'Reading the source saved in VS Code.')};
         }
-        throw new Error('不支持的工作台动作。');
+        throw new Error(tr('不支持的工作台动作。', 'Unsupported TeXPin action.'));
     }
 
     function watch(session,column,force=false) {

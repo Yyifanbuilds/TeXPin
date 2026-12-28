@@ -1,3 +1,4 @@
+import {bindUI, tr, uiElement as make} from './i18n.mjs';
 import {pushDraft} from './editor/merge.mjs';
 import {documentBounds, findUnescapedPercent, splitLatexSentences} from './editor/prose.mjs';
 import {mountReviewUi} from './review-ui.mjs';
@@ -9,6 +10,7 @@ export function paperOptions(options) {
   if ((options?.method || 'GET').toUpperCase()!=='POST') return options;
   const headers=new Headers(options.headers);
   headers.set('X-PaperPDF-Client',client);
+  headers.set('X-TeXPin-Language',document.documentElement.lang);
   return {...options,headers};
 }
 
@@ -170,17 +172,11 @@ export function tidyLatexSource(source){
 }
 
 async function control(route, data = {}, keepalive = false) {
-  const response=await fetch(prefix+route,{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await fetch(prefix+route,{method:'POST',headers:{'Content-Type':'application/json','X-TeXPin-Language':document.documentElement.lang},
     body:JSON.stringify({client,...data}),keepalive,signal:keepalive?undefined:AbortSignal.timeout(6000)});
   const result=await response.json();
-  if(!response.ok)throw new Error(result.error||'论文工作台连接失败。');
+  if(!response.ok)throw new Error(result.error||tr('论文工作台连接失败。', 'Could not connect to TeXPin.'));
   return result;
-}
-
-function make(tag, options={}) {
-  const element=document.createElement(tag);
-  Object.assign(element,options);
-  return element;
 }
 
 export function startPaperWorkbench(hooks) {
@@ -189,7 +185,7 @@ export function startPaperWorkbench(hooks) {
   const gateHeading=make('h2',{textContent:'TeXPin'});
   document.title='TeXPin';
   const gateStatus=make('p',{id:'paperpdf-state',role:'status'});
-  const resume=make('button',{id:'paperpdf-continue',type:'button',textContent:'在此预览继续'});
+  const resume=make('button',{id:'paperpdf-continue',type:'button',textContent:['在此预览继续', 'Continue here']});
   gate.append(gateHeading,gateStatus,resume);
   gate.addEventListener('cancel',event=>event.preventDefault());
   document.body.append(gate,notice);
@@ -205,6 +201,7 @@ export function startPaperWorkbench(hooks) {
     notice.hidden=false; notice.textContent=text;
     clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>notice.hidden=true,6200);
   };
+  document.addEventListener('texpin-language',()=>{notice.hidden=true;});
   const lock=(text,canResume=true)=>{
     gateStatus.textContent=text;
     resume.hidden=!canResume;
@@ -235,13 +232,13 @@ export function startPaperWorkbench(hooks) {
     if(!active||opening||dirtyTimer)return;
     dirtyTimer=setTimeout(()=>{
       dirtyTimer=null;
-      flush().catch(error=>say('批注暂未保存：'+error.message));
+      flush().catch(error=>say(tr('批注暂未保存：', 'Notes have not been saved. ')+error.message));
     },140);
   }
   globalThis.paperPdfDraftChanged=scheduleSave;
 
   async function ide(action, data) {
-    if(!active||opening||nativeBusy)throw new Error('请等当前操作结束。');
+    if(!active||opening||nativeBusy)throw new Error(tr('请等当前操作结束。', 'Wait for the current operation to finish.'));
     nativeBusy=true;
     try {
       const incoming=await control('ide',{action,...data});
@@ -253,7 +250,7 @@ export function startPaperWorkbench(hooks) {
         }
         await new Promise(resolve=>setTimeout(resolve,800));
       }
-      throw new Error('VS Code 没有确认该操作。');
+      throw new Error(tr('VS Code 没有确认该操作。', 'VS Code did not confirm the operation.'));
     } finally {nativeBusy=false;}
   }
   globalThis.paperPdfNativeReveal=where=>ide('reveal',{where});
@@ -273,43 +270,43 @@ export function startPaperWorkbench(hooks) {
     return [btn,label];
   };
 
-  const [ask]=makeActionBtn(['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z','M12 7v6','M9 10h6'],'提问 / 批注');
-  ask.title='选中文字后提问或添加批注';
+  const [ask]=makeActionBtn(['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z','M12 7v6','M9 10h6'],['提问 / 批注', 'Ask / Note']);
+  bindUI(ask, ['选中文字后提问或添加批注', 'Select text to ask a question or add a note'], 'title');
   ask.onpointerdown=event=>event.preventDefault();
-  ask.onclick=()=>{if(!hooks.annotate())say('请先选中要提问或批注的文字。');};
+  ask.onclick=()=>{if(!hooks.annotate())say(tr('请先选中要提问或批注的文字。', 'Select some text to ask a question or add a note.'));};
   const richAnchor=document.getElementById('rich-save-btn');
   if(richAnchor&&richAnchor.parentElement===actionsHost)richAnchor.after(ask);
   else actionsHost.prepend(ask);
 
-  const [tidyBtn]=makeActionBtn(['M3 6h18','M3 12h13','M3 18h16','m17 11 2 2 4-4'],'TeX 梳理');
+  const [tidyBtn]=makeActionBtn(['M3 6h18','M3 12h13','M3 18h16','m17 11 2 2 4-4'],['TeX 梳理', 'Format TeX']);
   tidyBtn.id='texpin-tidy-button';
-  tidyBtn.title='整理当前 .tex 正文为一句一行、段间空一行（不改动公式、图表与注释）';
+  bindUI(tidyBtn, ['整理当前 .tex 正文为一句一行、段间空一行（不改动公式、图表与注释）', 'Put each sentence on a new line and separate paragraphs with a blank line. Equations, figures, tables and comments stay intact.'], 'title');
   actionsHost.append(tidyBtn);
   tidyBtn.onclick=async()=>{
     if(!active||opening||nativeBusy||pushing)return;
     const mainPath=hooks.inspect().main;
-    if(!/\.tex$/i.test(mainPath||'')){say('TeX 梳理仅支持当前 .tex 文件。');return;}
-    if(richDirty()){say('请先推送或撤销当前富文本修订，再执行 TeX 梳理。');return;}
-    if(!hooks.settleDraft()){say('请先保存正在输入的批注，再执行 TeX 梳理。');return;}
+    if(!/\.tex$/i.test(mainPath||'')){say(tr('TeX 梳理仅支持当前 .tex 文件。', 'Format TeX works on the current .tex file only.'));return;}
+    if(richDirty()){say(tr('请先推送或撤销当前富文本修订，再执行 TeX 梳理。', 'Apply or undo your rich text edits before formatting the TeX file.'));return;}
+    if(!hooks.settleDraft()){say(tr('请先保存正在输入的批注，再执行 TeX 梳理。', 'Save your note before formatting the TeX file.'));return;}
     tidyBtn.disabled=true;
     try{
       await flush(true);
       const snap=await control('edit-source');
       const before=snap.text,after=tidyLatexSource(before);
       if(before===after){
-        say('当前 .tex 已经是一句一行、段间空一行格式，无需梳理。');
+        say(tr('当前 .tex 已经是一句一行、段间空一行格式，无需梳理。', 'The file already uses one sentence per line and a blank line between paragraphs.'));
         return;
       }
       const beforeLines=before.split('\n').length,afterLines=after.split('\n').length;
       await ide('push-source',{path:snap.path,before,after});
-      say('TeX 梳理完成（'+beforeLines+' 行 → '+afterLines+' 行），正在刷新 PDF…');
+      say(tr('TeX 梳理完成（'+beforeLines+' 行 → '+afterLines+' 行），正在刷新 PDF…','Formatted TeX ('+beforeLines+' → '+afterLines+' lines). Refreshing PDF…'));
       await performRefresh({auto:false,skipDirtyCheck:true});
     }catch(error){say(error.message);}
     finally{tidyBtn.disabled=false;}
   };
 
   globalThis.paperPdfPushAndRefresh=async(snapshot,{resolve,committed})=>{
-    if(!active||pushing)throw new Error('请等当前操作结束。草稿已保留。');
+    if(!active||pushing)throw new Error(tr('请等当前操作结束。草稿已保留。', 'Wait for the current operation to finish. Your draft is safe.'));
     pushing=true;
     try{
       // A source lookup or automatic refresh can start just before Ctrl+S.
@@ -318,8 +315,8 @@ export function startPaperWorkbench(hooks) {
       while(active&&(opening||nativeBusy)&&Date.now()<deadline){
         await new Promise(done=>setTimeout(done,80));
       }
-      if(!active||opening||nativeBusy)throw new Error('上一次操作还未结束，草稿已保留。请稍后再推送。');
-      if(!hooks.settleDraft())throw new Error('请先保存当前批注，再推送编辑。');
+      if(!active||opening||nativeBusy)throw new Error(tr('上一次操作还未结束，草稿已保留。请稍后再推送。', 'An operation is still in progress. Your draft is safe. Try applying your edits again shortly.'));
+      if(!hooks.settleDraft())throw new Error(tr('请先保存当前批注，再推送编辑。', 'Save the current note before applying edits.'));
       await flush(true);
       const saved=await pushDraft(snapshot,{
         read:()=>control('edit-source'),
@@ -327,9 +324,9 @@ export function startPaperWorkbench(hooks) {
         pause:ms=>new Promise(done=>setTimeout(done,ms)),
         resolve,
       });
-      if(!saved){say('已取消推送，草稿仍可编辑。');return;}
+      if(!saved){say(tr('已取消推送，草稿仍可编辑。', 'Canceled. You can keep editing your draft.'));return;}
       committed(saved);
-      say((saved.merged?'已合并最新源码并保存。':'已保存。')+(richDirty()?'后续输入保留为新修订。':''));
+      say((saved.merged?tr('已合并最新源码并保存。', 'Merged with the latest source and saved. '):tr('已保存。', 'Saved. '))+(richDirty()?tr('后续输入保留为新修订。', 'Further edits are pending.'):''));
       await performRefresh({skipDirtyCheck:true});
     }finally{pushing=false;}
   };
@@ -360,7 +357,7 @@ export function startPaperWorkbench(hooks) {
       removeRow(row);
     },
     async ask(row,target,shortcut=''){
-      if(!active||opening||nativeBusy||attaching)throw new Error('请等当前操作结束。');
+      if(!active||opening||nativeBusy||attaching)throw new Error(tr('请等当前操作结束。', 'Wait for the current operation to finish.'));
       const latest=(!row.stale&&hooks.snapshot().find(item=>item.id===row.id))||row;
       const record={
         path:latest.path,start:latest.start,end:latest.end,quote:latest.original,
@@ -371,33 +368,33 @@ export function startPaperWorkbench(hooks) {
       const message=await ide('direct',{records:[record],target,shortcut});
       removeRow(latest);
       await flush(true).catch(()=>{});
-      say(message+' 已从批注栏删除。');
+      say(message+tr(' 已从批注栏删除。', ' Removed from Notes.'));
     },
     locate(row){
       if(hooks.locateNote(row))return;
       if(row.line&&row.path)void ide('reveal',{where:{path:row.path,line:row.line,column:1}}).catch(error=>say(error.message));
-      else say('这条批注的源码位置已变化，请重新圈选。');
+      else say(tr('这条批注的源码位置已变化，请重新圈选。', 'The source has changed. Select the passage again.'));
     },
     async direct(target,shortcut=''){
-      if(!active||opening||nativeBusy||attaching)throw new Error('请等当前操作结束。');
+      if(!active||opening||nativeBusy||attaching)throw new Error(tr('请等当前操作结束。', 'Wait for the current operation to finish.'));
       const draft=hooks.quickRequest();
-      if(!draft)throw new Error('请重新选中正文并输入要交接的文字。');
+      if(!draft)throw new Error(tr('请重新选中正文并输入要交接的文字。', 'Select the passage again and enter a message for the assistant.'));
       const message=await ide('direct',{records:[draft.record],target,shortcut});
       draft.finish();
       say(message);
     },
     async attach(target,shortcut=''){
       if(!active||opening||nativeBusy||attaching)return;
-      if(!hooks.settleDraft()){say('请先保存批注，再附到对话框。');return;}
+      if(!hooks.settleDraft()){say(tr('请先保存批注，再附到对话框。', 'Save your note before attaching it to a chat.'));return;}
       const records=hooks.snapshot().map(row=>({noteId:row.id,path:row.path,start:row.start,end:row.end,quote:row.original,
         selection:row.pdf?.selectionText,note:row.request,sourceContext:row.sourceContext,
         draftSelection:!!row.pdf?.draftAnchor,approximate:row.pdf?.approximate===true}));
-      if(!records.length){say('没有可定位的批注。');return;}
+      if(!records.length){say(tr('没有可定位的批注。', 'No notes are linked to the current source.'));return;}
       attaching=true;review.setAttaching(true);
       try {
         await flush(true);
         const message=await ide('attach',{records,target,shortcut});
-        say(message+(stale.length?' 有 '+stale.length+' 条批注待重新定位，未附上。':''));
+        say(message+(stale.length?tr(' 有 '+stale.length+' 条批注待重新定位，未附上。',' Skipped notes that need new anchors: '+stale.length+'.'):''));
       }catch(error){say(error.message);}
       finally{attaching=false;review.setAttaching(false);}
     }
@@ -412,17 +409,17 @@ export function startPaperWorkbench(hooks) {
 
   function announceRestore(payload, auto=false){
     const parts=[];
-    if(payload.cleared)parts.push('已清理 '+payload.cleared+' 条已归档批注');
-    if(payload.reanchored)parts.push('已重新定位 '+payload.reanchored+' 条未处理批注');
-    if(stale.length)parts.push(stale.length+' 条批注待重新定位，内容已保留');
-    if(parts.length)say((auto?'已自动更新 PDF：':'')+parts.join('，')+'。');
-    else if(auto)say('已自动更新 PDF。');
+    if(payload.cleared)parts.push(tr('已清理 '+payload.cleared+' 条已归档批注','Archived notes cleared: '+payload.cleared));
+    if(payload.reanchored)parts.push(tr('已重新定位 '+payload.reanchored+' 条未处理批注','Notes reanchored: '+payload.reanchored));
+    if(stale.length)parts.push(tr(stale.length+' 条批注待重新定位，内容已保留','Notes kept for manual reanchoring: '+stale.length));
+    if(parts.length)say((auto?tr('已自动更新 PDF：', 'PDF updated automatically. '):'')+parts.join(tr('，','. '))+tr('。','.'));
+    else if(auto)say(tr('已自动更新 PDF。', 'PDF updated automatically.'));
   }
 
   async function performRefresh({auto=false, pending=0, skipDirtyCheck=false}={}){
     if(!active||opening||nativeBusy||attaching||!hooks.canLeave())return false;
     if(!skipDirtyCheck&&richDirty()){
-      if(!auto)say('请先推送或撤销富文本修订，再刷新。');
+      if(!auto)say(tr('请先推送或撤销富文本修订，再刷新。', 'Apply or undo rich text edits before refreshing.'));
       return false;
     }
     if(auto&&isEditingNote())return false;
@@ -437,8 +434,8 @@ export function startPaperWorkbench(hooks) {
       if(saving)await saving;
       await control('draft',{draft:draft()});
       if(!globalThis.paperPdfRichMode?.())lock(auto
-        ? '检测到 '+pending+' 条批注已归档，正在自动更新 PDF…'
-        : '正在用 VS Code 已保存的源码刷新 PDF…', false);
+        ? tr('检测到 '+pending+' 条批注已归档，正在自动更新 PDF…','Notes archived: '+pending+'. Refreshing PDF…')
+        : tr('正在用 VS Code 已保存的源码刷新 PDF…', 'Refreshing the PDF from the source saved in VS Code…'), false);
       const payload=await control('restore');
       restoring=true;
       stale=await hooks.loadState(payload);
@@ -447,9 +444,9 @@ export function startPaperWorkbench(hooks) {
       announceRestore(payload, auto);
       return true;
     }catch(error){
-      if(restoring&&!globalThis.paperPdfRichMode?.()){active=false;want=true;lock('正在重新接续已保存的批注…',false);}
+      if(restoring&&!globalThis.paperPdfRichMode?.()){active=false;want=true;lock(tr('正在重新接续已保存的批注…', 'Reconnecting to saved notes…'),false);}
       if(auto)autoRetryAfter=Date.now()+10000;
-      say((auto?'自动更新 PDF 失败：':'')+error.message);
+      say((auto?tr('自动更新 PDF 失败：', 'Automatic PDF refresh failed. '):'')+error.message);
       return false;
     }finally{
       opening=false;
@@ -462,7 +459,7 @@ export function startPaperWorkbench(hooks) {
   globalThis.paperPdfChangeProject=async name=>{
     if(!active||opening||nativeBusy||attaching||pushing||richDirty()||
         !hooks.canLeave()||!hooks.settleDraft())
-      throw new Error('请先处理未保存的批注或富文本修订。');
+      throw new Error(tr('请先处理未保存的批注或富文本修订。', 'Save or discard pending notes and rich text edits first.'));
     await flush(true);
     opening=true;
     try{
@@ -483,7 +480,7 @@ export function startPaperWorkbench(hooks) {
       if(saving)await saving;
       await control('release',{draft:draft()});
       active=false;want=false;
-      lock('另一预览标签已接续。可以切回此预览。');
+      lock(tr('另一预览标签已接续。可以切回此预览。', 'Another tab is active. You can resume here.'));
       return true;
     }catch(error){say(error.message);return false;}
     finally{opening=false;}
@@ -528,12 +525,12 @@ export function startPaperWorkbench(hooks) {
       if(!state.mine){
         if(active){
           active=false;want=false;
-          lock('另一预览标签已接续。可以切回此预览。');
-        }else if(want)lock('正在保存旧预览的批注并接续到此窗口…',false);
+          lock(tr('另一预览标签已接续。可以切回此预览。', 'Another tab is active. You can resume here.'));
+        }else if(want)lock(tr('正在保存旧预览的批注并接续到此窗口…', 'Saving notes from the previous tab and resuming here…'),false);
         return;
       }
       if(!active){
-        lock('正在载入论文和已保存的批注…',false);
+        lock(tr('正在载入论文和已保存的批注…', 'Loading your paper and saved notes…'),false);
         const saved=await control('restore');
         staleMain=saved.main;
         stale=await hooks.loadState(saved);
@@ -553,13 +550,13 @@ export function startPaperWorkbench(hooks) {
       if(state.forward)handleForwardEvent(state.forward);
       flushQueuedForward();
       if(state.handoff){
-        if(!await release())say('另一预览标签正在等待当前操作完成。');
+        if(!await release())say(tr('另一预览标签正在等待当前操作完成。', 'Another preview is waiting for the current operation to finish.'));
       }else if(state.archiveReady&&state.archivePending>0){
         if(Date.now()>=autoRetryAfter){
           if(nativeBusy||attaching||pushing||richDirty()||isEditingNote()||!hooks.canLeave()){
             if(!deferredArchiveNotice){
               deferredArchiveNotice=true;
-              say('检测到 '+state.archivePending+' 条已归档批注，完成当前输入后将自动更新 PDF。');
+              say(tr('检测到 '+state.archivePending+' 条已归档批注，完成当前输入后将自动更新 PDF。','Notes archived: '+state.archivePending+'. The PDF will refresh when you finish typing.'));
             }
           }else{
             deferredArchiveNotice=false;
@@ -575,7 +572,7 @@ export function startPaperWorkbench(hooks) {
       else say(error.message);
     }finally{polling=false;}
   }
-  lock('正在打开论文…',false);
+  lock(tr('正在打开论文…', 'Opening your paper…'),false);
   connectEvents();
   void tick();
   setInterval(tick,1350);

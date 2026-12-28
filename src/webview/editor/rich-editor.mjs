@@ -1,3 +1,4 @@
+import {bindUI, tr, uiLabel} from '../i18n.mjs';
 import katex from '/vendor/katex/katex.mjs';
 import {
   parseLatexBlocks,
@@ -98,6 +99,8 @@ function resolveBibHeading(src) {
   return /[\p{Script=Han}]/u.test(src) ? '参考文献' : 'References';
 }
 
+const bibCount = n => [n + ' 条', n + (n === 1 ? ' entry' : ' entries')];
+
 function formatBibItemBadge(item, idx, citations = {}) {
   if (item?.key && Object.hasOwn(citations, item.key)) {
     const val = String(citations[item.key]).trim();
@@ -168,7 +171,7 @@ function typeset(tex, target, displayMode, macros) {
     });
     return true;
   } catch {
-    target.textContent = displayMode ? '公式暂无法预览，请点击「编辑公式」检查' : '公式';
+    target.replaceChildren(el('span', '', displayMode ? ['公式暂无法预览，请点击「编辑公式」检查', 'Preview unavailable. Click Edit equation to check the source.'] : ['公式', 'Math']));
     target.classList.add('rich-katex-fallback');
     return false;
   }
@@ -193,6 +196,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   let figureQueue = [];
   let figuresLoading = 0;
   let figureObserver = null;
+  let figureRequest = 0;
   let activeChip = null;
   let syncBound = false;
   let undoStack = [];
@@ -308,20 +312,20 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   const mkToolBtn = (label, title, onClick) => {
     const btn = el('button', 'rich-tool-btn', label);
     btn.type = 'button';
-    btn.title = title;
+    bindUI(btn, title, 'title');
     btn.onpointerdown = e => e.preventDefault(); // Keep the insertion point in the document.
     btn.onclick = onClick;
     return btn;
   };
 
-  const btnBold = mkToolBtn('B', '加粗 (Ctrl+B)', () => applyFormatCommand('bold'));
+  const btnBold = mkToolBtn('B', ['加粗 (Ctrl+B)', 'Bold (Ctrl+B)'], () => applyFormatCommand('bold'));
   btnBold.classList.add('rich-tool-bold');
-  const btnItalic = mkToolBtn('I', '斜体 (Ctrl+I)', () => applyFormatCommand('italic'));
+  const btnItalic = mkToolBtn('I', ['斜体 (Ctrl+I)', 'Italic (Ctrl+I)'], () => applyFormatCommand('italic'));
   btnItalic.classList.add('rich-tool-italic');
-  const btnInlineMath = mkToolBtn('$ 公式', '在光标处插入行内公式 (Ctrl+M)', () => insertInlineMathAtCaret());
-  const btnDisplayMath = mkToolBtn('$$ 独立公式', '在当前段落后插入独立公式块', () => insertDisplayMathBlock());
-  const btnCite = mkToolBtn('[引用]', '在光标处插入文献引用 \\cite{}', () => insertChipAtCaret('link', '\\cite{key}', {kind: 'cite', keys: 'key'}));
-  const btnParagraph = mkToolBtn('＋ 段落', '在下方插入自然段 (Ctrl+Enter)，按住 Shift 在上方插入', e => {
+  const btnInlineMath = mkToolBtn(['$ 公式', '$ Inline'], ['在光标处插入行内公式 (Ctrl+M)', 'Insert inline math (Ctrl+M)'], () => insertInlineMathAtCaret());
+  const btnDisplayMath = mkToolBtn(['$$ 独立公式', '$$ Equation'], ['在当前段落后插入独立公式块', 'Insert a display equation after this paragraph'], () => insertDisplayMathBlock());
+  const btnCite = mkToolBtn(['[引用]', '[Cite]'], ['在光标处插入文献引用 \\cite{}', 'Insert a citation \\cite{} at the cursor'], () => insertChipAtCaret('link', '\\cite{key}', {kind: 'cite', keys: 'key'}));
+  const btnParagraph = mkToolBtn(['＋ 段落', '＋ Paragraph'], ['在下方插入自然段 (Ctrl+Enter)，按住 Shift 在上方插入', 'Insert a paragraph below (Ctrl+Enter). Hold Shift to insert above'], e => {
     const card = document.activeElement?.closest('.rich-block')
       || activeEditableContext()?.closest('.rich-block')
       || findNearestBlockCard(stickyBar.getBoundingClientRect().bottom + 20);
@@ -332,9 +336,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   const btnSyncBind = el('button', 'rich-sync-bind-btn');
   btnSyncBind.id = 'rich-sync-pdf-btn';
   btnSyncBind.type = 'button';
-  btnSyncBind.setAttribute('aria-label', '绑定左栏翻页');
+  bindUI(btnSyncBind, ['绑定左栏翻页', 'Link scrolling'], 'aria-label');
   btnSyncBind.setAttribute('aria-pressed', 'false');
-  btnSyncBind.title = '与左侧对照 PDF 绑定同步翻页（未打开左侧对照时将自动打开）';
+  bindUI(btnSyncBind, ['与左侧对照 PDF 绑定同步翻页（未打开左侧对照时将自动打开）', 'Sync scrolling with the reference PDF. Opens the left pane if needed'], 'title');
   const linkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   linkSvg.setAttribute('viewBox', '0 0 24 24');
   linkSvg.setAttribute('aria-hidden', 'true');
@@ -343,26 +347,26 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     p.setAttribute('d', d);
     linkSvg.append(p);
   }
-  const syncLabel = el('span', '', '绑定左栏翻页');
+  const syncLabel = el('span', '', ['绑定左栏翻页', 'Link scrolling']);
   btnSyncBind.append(linkSvg, syncLabel);
   btnSyncBind.onclick = () => {
     syncBound = !syncBound;
     btnSyncBind.setAttribute('aria-pressed', String(syncBound));
-    syncLabel.textContent = syncBound ? '已绑定翻页' : '绑定左栏翻页';
+    bindUI(syncLabel, syncBound ? ['已绑定翻页', 'Scrolling linked'] : ['绑定左栏翻页', 'Link scrolling']);
     onSyncToggle?.(syncBound);
   };
 
-  const statusText = el('button', 'rich-sync-badge', '已同步');
+  const statusText = el('button', 'rich-sync-badge', ['已同步', 'Synced']);
   statusText.type = 'button';
   statusText.disabled = true;
-  statusText.title = '查看、定位或单独还原修订 · Ctrl+S 推送编辑';
-  const btnRevert = el('button', 'rich-revert-btn', '撤销全部');
+  bindUI(statusText, ['查看、定位或单独还原修订 · Ctrl+S 推送编辑', 'Review, locate or revert individual edits. Press Ctrl+S to apply'], 'title');
+  const btnRevert = el('button', 'rich-revert-btn', ['撤销全部', 'Revert all']);
   btnRevert.type = 'button';
   btnRevert.hidden = true;
   btnRevert.onclick = () => {
     if (!dirtyCount()) return;
     load(checkpoint?.saved ?? source, sourcePath, checkpoint?.version ?? sourceVersion, true);
-    say?.('已撤销未推送的全部修订。');
+    say?.(tr('已撤销未推送的全部修订。', 'All pending changes reverted.'));
   };
   toolRight.append(btnSyncBind, statusText, btnRevert);
   const sheet = el('div', 'rich-sheet');
@@ -413,17 +417,17 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   chipInput.rows = 2;
   chipInput.spellcheck = false;
   const chipActions = el('div', 'rich-chip-pop-actions');
-  const chipDelete = el('button', 'rich-chip-pop-del', '删除');
+  const chipDelete = el('button', 'rich-chip-pop-del', ['删除', 'Delete']);
   chipDelete.type = 'button';
-  const chipCopy = el('button', 'rich-chip-pop-copy', '复制');
+  const chipCopy = el('button', 'rich-chip-pop-copy', ['复制', 'Copy']);
   chipCopy.type = 'button';
-  chipCopy.title = '直接复制该公式 / 引用（可直接 Ctrl+V 粘贴）';
-  const chipAsk = el('button', 'rich-chip-pop-ask', '提问 / 批注');
+  bindUI(chipCopy, ['直接复制该公式 / 引用（可直接 Ctrl+V 粘贴）', 'Copy this equation or citation and paste it with Ctrl+V'], 'title');
+  const chipAsk = el('button', 'rich-chip-pop-ask', ['提问 / 批注', 'Ask / Note']);
   chipAsk.type = 'button';
-  chipAsk.title = '针对该引用/公式源码提问或添加批注（也支持批注快捷键）';
-  const chipCancel = el('button', 'rich-chip-pop-cancel', '取消');
+  bindUI(chipAsk, ['针对该引用/公式源码提问或添加批注（也支持批注快捷键）', 'Ask about or annotate this citation or equation. The note shortcut works here too'], 'title');
+  const chipCancel = el('button', 'rich-chip-pop-cancel', ['取消', 'Cancel']);
   chipCancel.type = 'button';
-  const chipApply = el('button', 'rich-chip-pop-apply', '确定');
+  const chipApply = el('button', 'rich-chip-pop-apply', ['确定', 'Apply']);
   chipApply.type = 'button';
   chipActions.append(chipDelete, chipCopy, chipAsk, chipCancel, chipApply);
   chipHeader.append(chipTitle);
@@ -441,16 +445,16 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const kind = chipNode.dataset.chipKind || 'macro';
     const rawTex = chipNode.dataset.tex || '';
     const titles = {
-      math: '编辑行内公式（LaTeX）',
-      link: '编辑引用 / 交叉引用',
-      footnote: '编辑脚注内容',
-      comment: '编辑行内注释',
-      macro: '编辑 LaTeX 命令',
+      math: ['编辑行内公式（LaTeX）', 'Edit inline math (LaTeX)'],
+      link: ['编辑引用 / 交叉引用', 'Edit citation or cross-reference'],
+      footnote: ['编辑脚注内容', 'Edit footnote'],
+      comment: ['编辑行内注释', 'Edit inline comment'],
+      macro: ['编辑 LaTeX 命令', 'Edit LaTeX command'],
     };
-    chipTitle.textContent = titles[kind] || '编辑 LaTeX 片段';
+    bindUI(chipTitle, titles[kind] || ['编辑 LaTeX 片段', 'Edit LaTeX snippet']);
     chipPopover.classList.toggle('is-footnote', kind === 'footnote');
     chipInput.rows = kind === 'footnote' ? 4 : 2;
-    chipInput.setAttribute('aria-label', chipTitle.textContent);
+    bindUI(chipInput, uiLabel(chipTitle), 'aria-label');
 
     if (kind === 'math') {
       const inner = rawTex.startsWith('\\(') && rawTex.endsWith('\\)')
@@ -531,7 +535,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const unit = track && liveIdx >= 0 && track.current[liveIdx]
       ? cloneUnits([track.current[liveIdx]])[0]
       : (chipNode._unit || latexToUnits(rawTex)[0] || {type: 'chip', chipKind: chipNode.dataset.chipKind || 'math', tex: rawTex, fmt: ''});
-    void writeClipboardText(rawTex, {kind: 'units', units: [unit]}, `已复制：${rawTex}`);
+    void writeClipboardText(rawTex, {kind: 'units', units: [unit]}, tr('已复制：', 'Copied: ') + rawTex);
   };
   chipAsk.onclick = () => {
     const cap = captureChipSelection();
@@ -648,27 +652,27 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   }
 
   function revisionEntries() {
-    const names = {paragraph: '正文', heading: '标题', meta: '题名与作者信息', keywords: '关键词',
-      math: '独立公式', figure: '插图', table: '表格', list: '列表', bibliography: '参考文献',
-      preamble: '导言区', comment: '注释'};
+    const names = {paragraph: tr('正文', 'Text'), heading: tr('标题', 'Heading'), meta: tr('题名与作者信息', 'Title and authors'), keywords: tr('关键词', 'Keywords'),
+      math: tr('独立公式', 'Display equation'), figure: tr('插图', 'Figure'), table: tr('表格', 'Table'), list: tr('列表', 'List'), bibliography: tr('参考文献', 'References'),
+      preamble: tr('导言区', 'Preamble'), comment: tr('注释', 'Comment')};
     return pendingChanges().map(item => {
       const {block, track, change, insertion} = item;
       const card = blockEls.get(block.id);
-      const meta = {title: '论文标题', author: '作者', affil: '单位'}[block.metaType];
-      let label = card.querySelector('.rich-card-badge')?.textContent || meta || names[block.kind] || '源码';
-      if (insertion) label = track?.markBase ? '分段' : '新增' + label;
+      const meta = {title: tr('论文标题', 'Paper title'), author: tr('作者', 'Author'), affil: tr('单位', 'Affiliation')}[block.metaType];
+      let label = card.querySelector('.rich-card-badge')?.textContent || meta || names[block.kind] || tr('源码', 'Source');
+      if (insertion) label = track?.markBase ? tr('分段', 'Paragraph break') : tr('新增', 'Inserted ') + label;
       if (change) {
         const brief = op => change.runs.filter(r => r.op === op).flatMap(r => r.units).slice(0, 22)
-          .map(u => u.ch ?? (u.chipKind === 'footnote' ? '脚注 ' + u.inner.slice(0, 10).split(/[\\$]/, 1)[0]
-            : u.chipKind === 'math' ? '行内公式' : u.keys || '命令')).join('').trim();
+          .map(u => u.ch ?? (u.chipKind === 'footnote' ? tr('脚注 ', 'Footnote ') + u.inner.slice(0, 10).split(/[\\$]/, 1)[0]
+            : u.chipKind === 'math' ? tr('行内公式', 'Inline math') : u.keys || tr('命令', 'Command'))).join('').trim();
         const old = brief('deleted'), next = brief('added');
-        if (block.caption) label += ' · 题注';
+        if (block.caption) label += tr(' · 题注', ' · Caption');
         const context = track.current.slice(Math.max(0, change.start - 9), change.start).map(u => u.ch || '').join('');
-        label += ' · ' + (change.format ? '调整格式' : change.paragraphs ? '合并段落' :
-          old === next ? context + old : old && next ? old + ' → ' + next : old ? '删除 ' + old : '新增 ' + next);
+        label += ' · ' + (change.format ? tr('调整格式', 'Formatting') : change.paragraphs ? tr('合并段落', 'Paragraphs merged') :
+          old === next ? context + old : old && next ? old + ' → ' + next : old ? tr('删除 ', 'Deleted ') + old : tr('新增 ', 'Added ') + next);
       }
       const node = change?.marker && container.dataset.review !== 'clean' ? change.marker : track?.el || card;
-      return {label: '第 ' + lineOfOffset(block.caption && track ? block.caption.innerStart : block.start) + ' 行 · ' + label, node,
+      return {label: tr('第 ', 'Line ') + lineOfOffset(block.caption && track ? block.caption.innerStart : block.start) + tr(' 行 · ', ' · ') + label, node,
         restore: () => change ? restoreChange(track, change) : restoreBlock(item)};
     });
   }
@@ -679,7 +683,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (checkpoint) {
       for (const block of blocks) blockEls.get(block.id)?.classList.toggle('is-dirty', pending(block));
     }
-    statusText.textContent = count ? `${count} 处修订` : '已同步';
+    bindUI(statusText, count ? [`${count} 处修订`, count + (count === 1 ? ' change' : ' changes')] : ['已同步', 'Synced']);
     statusText.disabled = !count;
     statusText.dataset.dirty = String(count > 0);
     refreshRevisionIndex();
@@ -717,10 +721,10 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
     if (added) chip.classList.add('rich-rev-ins-chip');
     if (liveIdx !== undefined) chip.dataset.liveIdx = String(liveIdx);
-    chip.title = added ? '已添加：' + tok.tex : tok.tex;
+    bindUI(chip, added ? ['已添加：' + tok.tex, 'Added: ' + tok.tex] : tok.tex, 'title');
 
     if (chipType === 'math') {
-      chip.title = track ? '点击编辑行内公式' : '';
+      bindUI(chip, track ? ['点击编辑行内公式', 'Edit inline math'] : '', 'title');
       renderKatexSafe(tok.inner ?? tok.tex.replace(/^\$|\$$/g, ''), chip, false);
     } else if (chipType === 'link') {
       const linkKind = tok.kind || 'cite';
@@ -730,8 +734,8 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         ? formatCitationBadge(tok.keys, numbers.citations)
         : formatRefBadge(linkKind, tok.keys, numbers.labels);
     } else if (chipType === 'footnote') {
-      chip.textContent = tok.number || '注';
-      chip.title = track ? '点击编辑脚注' : tok.inner || '';
+      bindUI(chip, tok.number || ['注', 'Note']);
+      bindUI(chip, track ? ['点击编辑脚注', 'Edit footnote'] : tok.inner || '', 'title');
     } else if (chipType === 'comment') {
       chip.textContent = tok.tex;
     } else {
@@ -760,7 +764,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       } else if (tok.name === 'href' && tok.args?.length >= 2) {
         chip.classList.add('rich-chip-href');
         renderInnerClean(tok.args[1]);
-        chip.title = '链接：' + tok.args[0] + '\n' + tok.tex;
+        bindUI(chip, ['链接：', 'Link: '].map(s => s + tok.args[0] + '\n' + tok.tex), 'title');
       } else if ((tok.name === 'url' || tok.name === 'path') && tok.args?.[0]) {
         chip.classList.add('rich-chip-url');
         chip.textContent = tok.args[0];
@@ -874,7 +878,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const idx = Number(chip.dataset.liveIdx);
       const row = el('button', 'rich-footnote-row');
       row.type = 'button';
-      row.title = '点击编辑脚注';
+      bindUI(row, ['点击编辑脚注', 'Edit footnote'], 'title');
       row._chip = chip;
       const mark = el('span', 'rich-footnote-mark');
       const body = el('span', 'rich-footnote-body');
@@ -896,7 +900,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const n = chip._unit.number || (meta ? ++front : ++body);
       const mark = (meta && symbols[Number(n) - 1]) || String(n);
       chip.textContent = row.firstElementChild.textContent = mark;
-      chip.setAttribute('aria-label', '编辑脚注 ' + mark);
+      bindUI(chip, ['编辑脚注 ' + mark, 'Edit footnote ' + mark], 'aria-label');
     }
   }
 
@@ -938,7 +942,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const pill = wrap?.querySelector('.rich-para-rev-pill');
       if (pill) {
         pill.hidden = !!track.reviewBase;
-        pill.textContent = newParagraph ? '新增段落' + (track.current.length ? ' +' + track.current.length : '') : '分段';
+        bindUI(pill, newParagraph ? ['新增段落', 'New paragraph'].map(s => s + (track.current.length ? ' +' + track.current.length : '')) : ['分段', 'Paragraph break']);
       }
     }
     // Reuse original, unchanged units to preserve their exact spelling and
@@ -1283,11 +1287,11 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   function applyFormatCommand(cmd) {
     const ed = activeEditableContext();
-    if (!ed) { say?.('请先将光标放到可编辑的正文段落中。'); return; }
+    if (!ed) { say?.(tr('请先将光标放到可编辑的正文段落中。', 'Place the cursor in an editable paragraph first.')); return; }
     const track = ed._track;
     const sel = getLogicalSelection(ed);
     if (!sel || sel.collapsed) {
-      say?.('请先选中要设置格式的文字。');
+      say?.(tr('请先选中要设置格式的文字。', 'Select the text you want to format.'));
       return;
     }
     const targetFmt = cmd === 'bold' ? 'strong' : 'em';
@@ -1305,7 +1309,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   function insertChipAtCaret(kind, tex, tokExtra = {}) {
     const ed = activeEditableContext();
-    if (!ed) { say?.('请先将光标放到可编辑的正文段落中。'); return; }
+    if (!ed) { say?.(tr('请先将光标放到可编辑的正文段落中。', 'Place the cursor in an editable paragraph first.')); return; }
     const track = ed._track;
     const sel = getLogicalSelection(ed) || {start: track.current.length, end: track.current.length};
     const parsed = latexToUnits(tex);
@@ -1339,8 +1343,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const button = el('button', 'rich-add-paragraph');
       button.type = 'button';
       button.tabIndex = -1;
-      button.title = '在此插入自然段';
-      button.setAttribute('aria-label', button.title);
+      const label = ['在此插入自然段', 'Insert a paragraph here'];
+      bindUI(button, label, 'title');
+      bindUI(button, label, 'aria-label');
       button.onpointerdown = e => e.preventDefault();
       button.onclick = () => insertParagraph(slot);
       gap.append(button);
@@ -1403,7 +1408,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   function insertBlock(slot, values) {
     if (!slot) {
-      say?.('请在正文的段落间隙插入，避免改动模板或文档信息。');
+      say?.(tr('请在正文的段落间隙插入，避免改动模板或文档信息。', 'Insert between body paragraphs to keep the template and document details intact.'));
       return null;
     }
     const block = {
@@ -1439,32 +1444,34 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (openEditor) node?.querySelector('.rich-math-toggle')?.click();
   }
 
-  // Share one lazy queue. A suffixless \includegraphics may resolve to PDF.
-  async function loadFigure({host, path, options}) {
-    const url = '/resource?path=' + encodeURIComponent(path);
-    let isPdf = /\.pdf$/i.test(path);
-    if (!/\.[a-z0-9]+$/i.test(path)) {
-      const response = await fetch(url, {method: 'HEAD'});
-      if (!response.ok) throw new Error('Missing image');
-      isPdf = response.headers.get('content-type')?.startsWith('application/pdf');
-    }
+  // A figure can change without a TeX edit, including files outside the source
+  // tree reached through \graphicspath. Only re-decode a changed resource.
+  async function loadFigure(task) {
+    const {host, path, options} = task;
+    const resource = '/resource?path=' + encodeURIComponent(path);
+    const response = await fetch(resource, {method: 'HEAD', cache: 'no-store'});
     if (!host.isConnected) return;
-    if (!isPdf) {
+    if (!response.ok) throw new Error('Missing image');
+    const type = response.headers.get('content-type') || '';
+    const version = response.headers.get('etag') || type + ':' + response.headers.get('content-length');
+    if (task.version === version) return;
+    // A fresh URL also invalidates the browser's decoded image cache.
+    const url = resource + '&rev=' + (++figureRequest);
+    if (!type.startsWith('application/pdf')) {
       const pic = el('img', 'rich-figure-img');
       pic.alt = path;
       pic.src = url;
       await pic.decode();
-      host.replaceChildren(pic);
-      return;
+      return {image: pic, version};
     }
-    const task = pdfjs.getDocument({
+    const pdf = pdfjs.getDocument({
       url, cMapUrl: '/vendor/pdfjs/cmaps/', cMapPacked: true,
       standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
       wasmUrl: '/vendor/pdfjs/wasm/', iccUrl: '/vendor/pdfjs/iccs/',
       disableFontFace: true, isEvalSupported: false,
     });
     try {
-      const doc = await task.promise;
+      const doc = await pdf.promise;
       const pageNum = Number(/(?:^|,)\s*page\s*=\s*(\d+)/.exec(options)?.[1] || 1);
       const page = await doc.getPage(pageNum);
       if (!host.isConnected) return;
@@ -1479,23 +1486,50 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       canvas.height = Math.max(1, Math.ceil(vp.height));
       canvas.style.width = Math.round(base.width * cssScale) + 'px';
       await page.render({canvasContext: canvas.getContext('2d'), viewport: vp}).promise;
-      if (host.isConnected) host.replaceChildren(canvas);
+      return {image: canvas, version};
     } finally {
-      await task.destroy().catch(() => {});
+      await pdf.destroy().catch(() => {});
     }
+  }
+
+  function queueFigure(task) {
+    if (!task.near || task.busy) return;
+    task.busy = true;
+    figureQueue.push(task);
+  }
+
+  function refreshFigures(force = false) {
+    for (const host of sheet.querySelectorAll('.rich-figure-frame')) {
+      const task = host._figureTask;
+      if (force) task.version = null;
+      queueFigure(task);
+    }
+    pumpFigureQueue();
   }
 
   function pumpFigureQueue() {
     while (figuresLoading < 2 && figureQueue.length) {
       const task = figureQueue.shift();
-      if (!task.host.isConnected) continue;
+      const {host} = task;
+      if (!host.isConnected || !task.near) { task.busy = false; continue; }
       figuresLoading++;
-      loadFigure(task).then(() => task.host.classList.add('is-loaded')).catch(() => {
-        task.host.classList.add('is-error');
-        task.host.replaceChildren(el('div', 'rich-figure-fallback', '无法预览 ' + task.path + '，请检查图片路径或格式'));
-      }).finally(() => {
-        figuresLoading--;
+      loadFigure(task).then(result => {
+        if (!result || !host.isConnected) return;
+        task.version = result.version;
+        host.classList.remove('is-error');
+        host.classList.add('is-loaded');
+        host.replaceChildren(result.image);
         invalidateLayoutCache();
+      }).catch(() => {
+        if (!host.isConnected || host.classList.contains('is-error')) return;
+        task.version = null;
+        host.classList.remove('is-loaded');
+        host.classList.add('is-error');
+        host.replaceChildren(el('div', 'rich-figure-fallback', ['无法预览 ' + task.path + '，请检查图片路径或格式', 'Cannot preview ' + task.path + '. Check the image path and format.']));
+        invalidateLayoutCache();
+      }).finally(() => {
+        task.busy = false;
+        figuresLoading--;
         pumpFigureQueue();
       });
     }
@@ -1503,11 +1537,11 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   function renderGallery(gallery, images) {
     if (!figureObserver) {
-      figureObserver = new IntersectionObserver((entries, observer) => {
+      figureObserver = new IntersectionObserver(entries => {
         for (const entry of entries) {
-          if (!entry.isIntersecting || !entry.target.isConnected) continue;
-          observer.unobserve(entry.target);
-          figureQueue.push(entry.target._figureTask);
+          const task = entry.target._figureTask;
+          task.near = entry.isIntersecting;
+          if (entry.target.isConnected) queueFigure(task);
         }
         pumpFigureQueue();
       }, {root: container, rootMargin: '360px 0px'});
@@ -1516,12 +1550,12 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     gallery.replaceChildren();
     for (const {path, options} of images) {
       const host = el('div', 'rich-figure-frame');
-      host.append(el('span', 'rich-figure-loading', '正在载入图片…'));
-      host._figureTask = {host, path, options};
+      host.append(el('span', 'rich-figure-loading', ['正在载入图片…', 'Loading image…']));
+      host._figureTask = {host, path, options, near: false, busy: false, version: null};
       gallery.append(host);
       figureObserver.observe(host);
     }
-    if (!images.length) gallery.append(el('div', 'rich-figure-fallback', '未识别到图片，点击查看源码'));
+    if (!images.length) gallery.append(el('div', 'rich-figure-fallback', ['未识别到图片，点击查看源码', 'No image found. Click to view source']));
   }
 
   // Paragraph Split / Merge / Delete Logic.
@@ -1556,7 +1590,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (a < 0 || b < a || !parts.length || live.some(block =>
         block.kind !== 'paragraph' || block.inAbstract !== first.block.inAbstract)
         || span.some((block, i) => i && source.slice(span[i - 1].end, block.start).trim())) {
-      say?.('选区跨过公式、标题或其他结构，请分开修改正文。');
+      say?.(tr('选区跨过公式、标题或其他结构，请分开修改正文。', 'The selection crosses an equation, heading or other block. Edit each section separately.'));
       return false;
     }
     const state = (block, node = blockEls.get(block.id)) => {
@@ -1679,7 +1713,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (block.inserted) {
       previewEl.classList.add('is-rev-inserted');
       const box = el('div', 'rich-math-rev-new');
-      const tag = el('span', 'rich-math-rev-tag', '新增');
+      const tag = el('span', 'rich-math-rev-tag', ['新增', 'Added']);
       const body = el('div', 'rich-math-rev-body');
       renderKatexSafe(curTex, body, true);
       box.append(tag, body);
@@ -1689,13 +1723,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (block.dirty && block.editedRaw !== null && block.editedRaw !== block.raw) {
       previewEl.classList.add('is-rev-diff');
       const oldBox = el('div', 'rich-math-rev-old');
-      oldBox.append(el('span', 'rich-math-rev-tag', '原'));
+      oldBox.append(el('span', 'rich-math-rev-tag', ['原', 'Before']));
       const oldBody = el('div', 'rich-math-rev-body');
       renderKatexSafe(block.raw, oldBody, true);
       oldBox.append(oldBody);
 
       const newBox = el('div', 'rich-math-rev-new');
-      newBox.append(el('span', 'rich-math-rev-tag', '改'));
+      newBox.append(el('span', 'rich-math-rev-tag', ['改', 'After']));
       const newBody = el('div', 'rich-math-rev-body');
       renderKatexSafe(curTex, newBody, true);
       newBox.append(newBody);
@@ -1735,7 +1769,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   function sourcePanel(block, card, badge, toggle, refreshPreview) {
     const panel = el('div', 'rich-card-editor');
     const area = el('textarea', 'rich-code-area');
-    const closed = toggle.textContent;
+    const closed = uiLabel(toggle);
     const targets = block.caption ? [block.caption] : block.items ?? [];
     const isCaption = !!block.caption;
     panel.hidden = true;
@@ -1782,7 +1816,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         if (!track) return;
         const range = locations[i];
         track.el.contentEditable = String(!!range);
-        track.el.title = range ? '' : '源码结构已改变，请在源码中继续编辑或先推送。';
+        bindUI(track.el, range ? '' : ['源码结构已改变，请在源码中继续编辑或先推送。', 'The structure has changed. Edit the source or apply your changes first.'], 'title');
         if (!range) return;
         const value = raw.slice(...range);
         const key = isCaption ? 'editedInner' : 'editedRaw';
@@ -1831,7 +1865,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     });
     toggle.onclick = () => {
       panel.hidden = !panel.hidden;
-      toggle.textContent = panel.hidden ? closed : '收起源码';
+      bindUI(toggle, panel.hidden ? closed : ['收起源码', 'Hide source']);
       if (panel.hidden) return;
       area.value = current();
       const rows = area.value.split('\n').length + 1;
@@ -1848,13 +1882,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const details = el('details', 'rich-block rich-preamble');
       details.dataset.blockId = block.id;
       const summary = el('summary', 'rich-preamble-summary');
-      const revBadge = el('span', 'rich-card-rev-badge', '已修订');
+      const revBadge = el('span', 'rich-card-rev-badge', ['已修订', 'Edited']);
       revBadge.hidden = !block.dirty;
       summary.append(
         el('span', 'rich-preamble-icon', '⚙'),
-        el('span', 'rich-preamble-title', `导言区设置（模板与宏包 · ${block.lineCount} 行）`),
+        el('span', 'rich-preamble-title', [`导言区设置（模板与宏包 · ${block.lineCount} 行）`, `Preamble · Template and packages (${block.lineCount} lines)`]),
         revBadge,
-        el('span', 'rich-preamble-hint', '点击展开源码')
+        el('span', 'rich-preamble-hint', ['点击展开源码', 'Show source'])
       );
       const area = el('textarea', 'rich-code-area');
       area.value = block.editedRaw ?? block.raw;
@@ -1889,7 +1923,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         const wrap = el('div', 'rich-block rich-meta rich-meta-affil rich-meta-affil-kv');
         wrap.dataset.blockId = block.id;
         const display = el('div', 'rich-meta-kv-display', formatAffiliationKv(block.editedRaw ?? block.raw));
-        display.title = '点击展开编辑单位字段源码';
+        bindUI(display, ['点击展开编辑单位字段源码', 'Edit affiliation source'], 'title');
         const editorWrap = el('div', 'rich-card-editor');
         editorWrap.hidden = true;
         const area = el('textarea', 'rich-code-area');
@@ -1928,14 +1962,14 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     if (block.kind === 'abstract-banner') {
       const bar = el('div', 'rich-block rich-abstract-banner');
       bar.dataset.blockId = block.id;
-      bar.append(el('span', 'rich-abstract-tag', '摘要 · Abstract'));
+      bar.append(el('span', 'rich-abstract-tag', ['摘要 · Abstract', 'Abstract']));
       return bar;
     }
 
     if (block.kind === 'keywords') {
       const wrap = el('div', 'rich-block rich-keywords-wrap');
       wrap.dataset.blockId = block.id;
-      wrap.append(el('span', 'rich-keywords-tag', '关键词 · Keywords'));
+      wrap.append(el('span', 'rich-keywords-tag', ['关键词 · Keywords', 'Keywords']));
       const ed = textField('rich-keywords-edit', block, wrap);
       wrap.append(ed);
       return wrap;
@@ -1960,7 +1994,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       wrap.dataset.blockId = block.id;
 
       if (block.inserted) {
-        const insTag = el('span', 'rich-para-rev-pill is-ins', '新增段落');
+        const insTag = el('span', 'rich-para-rev-pill is-ins', ['新增段落', 'New paragraph']);
         wrap.append(insTag);
       }
 
@@ -1989,36 +2023,36 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const head = el('div', 'rich-card-head');
       const headLeft = el('div', 'rich-card-head-left');
       const resolvedNum = block.label && Object.hasOwn(numbers.labels || {}, block.label)
-        ? `公式 (${numbers.labels[block.label]})` : `公式 · ${block.env}`;
-      const revBadge = el('span', 'rich-card-rev-badge', block.inserted ? '新增公式' : '已修订');
+        ? ['公式', 'Equation'].map(s => `${s} (${numbers.labels[block.label]})`) : ['公式', 'Equation'].map(s => `${s} · ${block.env}`);
+      const revBadge = el('span', 'rich-card-rev-badge', block.inserted ? ['新增公式', 'New equation'] : ['已修订', 'Edited']);
       revBadge.hidden = !(block.dirty || block.inserted);
       headLeft.append(el('span', 'rich-card-badge', resolvedNum), revBadge);
       head.append(headLeft);
 
       const headActions = el('div', 'rich-card-actions');
-      const copyBtn = el('button', 'rich-card-btn', '复制公式');
+      const copyBtn = el('button', 'rich-card-btn', ['复制公式', 'Copy equation']);
       copyBtn.type = 'button';
-      copyBtn.title = '直接复制该独立公式（无需进入源码，可直接 Ctrl+V 粘贴）';
+      bindUI(copyBtn, ['直接复制该独立公式（无需进入源码，可直接 Ctrl+V 粘贴）', 'Copy this equation without opening the source. Paste with Ctrl+V'], 'title');
       copyBtn.onclick = ev => {
         ev.stopPropagation();
         const rawTex = block.editedRaw ?? block.raw;
-        void writeClipboardText(rawTex, {kind: 'display-math', tex: rawTex}, '已复制公式，可直接 Ctrl+V 粘贴。').then(ok => {
+        void writeClipboardText(rawTex, {kind: 'display-math', tex: rawTex}, tr('已复制公式，可直接 Ctrl+V 粘贴。', 'Equation copied. Press Ctrl+V to paste.')).then(ok => {
           if (!ok) return;
-          copyBtn.textContent = '已复制 ✓';
-          setTimeout(() => { copyBtn.textContent = '复制公式'; }, 1200);
+          bindUI(copyBtn, ['已复制 ✓', 'Copied ✓'], 'textContent');
+          setTimeout(() => { bindUI(copyBtn, ['复制公式', 'Copy equation'], 'textContent'); }, 1200);
         });
       };
-      const askBtn = el('button', 'rich-card-btn', '提问 / 批注');
+      const askBtn = el('button', 'rich-card-btn', ['提问 / 批注', 'Ask / Note']);
       askBtn.type = 'button';
       askBtn.onclick = () => askBlock(block, card);
-      const toggleBtn = el('button', 'rich-card-btn rich-math-toggle', '编辑公式');
+      const toggleBtn = el('button', 'rich-card-btn rich-math-toggle', ['编辑公式', 'Edit equation']);
       toggleBtn.type = 'button';
       toggleBtn.setAttribute('aria-expanded', 'false');
       headActions.append(copyBtn, askBtn, toggleBtn);
       head.append(headActions);
 
       const preview = el('div', 'rich-math-preview');
-      preview.title = '点击选中后按 Ctrl+C 可直接复制公式源码，Ctrl+V 可粘贴新公式';
+      bindUI(preview, ['点击选中后按 Ctrl+C 可直接复制公式源码，Ctrl+V 可粘贴新公式', 'Click to select, then press Ctrl+C to copy the equation source or Ctrl+V to paste an equation'], 'title');
       preview.addEventListener('click', () => {
         const s = window.getSelection();
         if (s && !s.isCollapsed) return;
@@ -2032,7 +2066,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const area = el('textarea', 'rich-code-area');
       area.value = block.editedRaw ?? block.raw;
       area.spellcheck = false;
-      area.setAttribute('aria-label', '编辑公式源码');
+      bindUI(area, ['编辑公式源码', 'Edit equation source'], 'aria-label');
       area.rows = Math.min(12, Math.max(3, area.value.split('\n').length + 1));
       area.addEventListener('input', () => {
         block.editedRaw = area.value;
@@ -2047,7 +2081,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const toggleEdit = () => {
         editorWrap.hidden = !editorWrap.hidden;
         toggleBtn.setAttribute('aria-expanded', String(!editorWrap.hidden));
-        toggleBtn.textContent = editorWrap.hidden ? '编辑公式' : '收起源码';
+        bindUI(toggleBtn, editorWrap.hidden ? ['编辑公式', 'Edit equation'] : ['收起源码', 'Hide source']);
         if (!editorWrap.hidden) area.focus({preventScroll: true});
       };
       toggleBtn.onclick = toggleEdit;
@@ -2069,25 +2103,25 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const head = el('div', 'rich-card-head');
       const headLeft = el('div', 'rich-card-head-left');
       const figNum = block.env === 'graphicalabstract'
-        ? '图文摘要 · Graphical Abstract'
+        ? ['图文摘要 · Graphical Abstract', 'Graphical abstract']
         : (block.label && Object.hasOwn(numbers.labels || {}, block.label)
-          ? `图 ${numbers.labels[block.label]}` : '插图');
-      const revBadge = el('span', 'rich-card-rev-badge', '已修订');
+          ? ['图', 'Figure'].map(s => `${s} ${numbers.labels[block.label]}`) : ['插图', 'Figure']);
+      const revBadge = el('span', 'rich-card-rev-badge', ['已修订', 'Edited']);
       revBadge.hidden = !(block.dirty || block.caption?.dirty);
       headLeft.append(el('span', 'rich-card-badge', figNum), revBadge);
       head.append(headLeft);
 
       const headActions = el('div', 'rich-card-actions');
-      const askBtn = el('button', 'rich-card-btn', '提问 / 批注');
+      const askBtn = el('button', 'rich-card-btn', ['提问 / 批注', 'Ask / Note']);
       askBtn.type = 'button';
       askBtn.onclick = () => askBlock(block, card);
-      const toggleBtn = el('button', 'rich-card-btn', '源码');
+      const toggleBtn = el('button', 'rich-card-btn', ['源码', 'Source']);
       toggleBtn.type = 'button';
       headActions.append(askBtn, toggleBtn);
       head.append(headActions);
 
       const gallery = el('div', 'rich-figure-gallery');
-      gallery.title = '点击图片可展开源码（支持快捷键提问或批注）';
+      bindUI(gallery, ['点击图片可展开源码（支持快捷键提问或批注）', 'Click the image to view source or use the note shortcut'], 'title');
       let images = block.images || [];
       renderGallery(gallery, images);
       const {panel, sync} = sourcePanel(block, card, revBadge, toggleBtn, parsed => {
@@ -2099,7 +2133,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
       const capRow = el('div', 'rich-caption-row');
       if (block.caption) {
-        capRow.append(el('span', 'rich-caption-prefix', figNum + '：'));
+        capRow.append(el('span', 'rich-caption-prefix', [figNum[0] + '：', figNum[1] + '. ']));
         const capEdit = el('div', 'rich-caption-edit');
         bindField(capEdit, block.caption, sync, true);
         capRow.append(capEdit);
@@ -2117,17 +2151,17 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const head = el('div', 'rich-card-head');
       const headLeft = el('div', 'rich-card-head-left');
       const tabNum = block.label && Object.hasOwn(numbers.labels || {}, block.label)
-        ? `表 ${numbers.labels[block.label]}` : `表格 · ${block.env}`;
-      const revBadge = el('span', 'rich-card-rev-badge', '已修订');
+        ? ['表', 'Table'].map(s => `${s} ${numbers.labels[block.label]}`) : ['表格', 'Table'].map(s => `${s} · ${block.env}`);
+      const revBadge = el('span', 'rich-card-rev-badge', ['已修订', 'Edited']);
       revBadge.hidden = !(block.dirty || block.caption?.dirty);
       headLeft.append(el('span', 'rich-card-badge', tabNum), revBadge);
       head.append(headLeft);
 
       const headActions = el('div', 'rich-card-actions');
-      const askBtn = el('button', 'rich-card-btn', '提问 / 批注');
+      const askBtn = el('button', 'rich-card-btn', ['提问 / 批注', 'Ask / Note']);
       askBtn.type = 'button';
       askBtn.onclick = () => askBlock(block, card);
-      const toggleBtn = el('button', 'rich-card-btn', '编辑表格源码');
+      const toggleBtn = el('button', 'rich-card-btn', ['编辑表格源码', 'Edit table source']);
       toggleBtn.type = 'button';
       headActions.append(askBtn, toggleBtn);
       head.append(headActions);
@@ -2136,7 +2170,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       card.append(head);
       if (block.caption) {
         const capRow = el('div', 'rich-caption-row');
-        capRow.append(el('span', 'rich-caption-prefix', tabNum + '：'));
+        capRow.append(el('span', 'rich-caption-prefix', [tabNum[0] + '：', tabNum[1] + '. ']));
         const capEdit = el('div', 'rich-caption-edit');
         bindField(capEdit, block.caption, sync, true);
         capRow.append(capEdit);
@@ -2175,7 +2209,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       wrap.dataset.blockId = block.id;
       if (block.env === 'highlights') {
         const banner = el('div', 'rich-highlights-head');
-        banner.append(el('span', 'rich-abstract-tag', '研究亮点 · Highlights'));
+        banner.append(el('span', 'rich-abstract-tag', ['研究亮点 · Highlights', 'Highlights']));
         wrap.append(banner);
       }
       const listEl = document.createElement(block.env === 'enumerate' ? 'ol' : 'ul');
@@ -2212,13 +2246,13 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       heading.dataset.headingTitle = bibTitle.replace(/\s+/gu, '').trim();
       heading.append(el('span', 'rich-bib-title', bibTitle));
       const actions = el('div', 'rich-bib-actions');
-      const countTag = el('span', 'rich-bib-count', `${(block.items || []).length} 条`);
-      const revBadge = el('span', 'rich-card-rev-badge', '已修订');
+      const countTag = el('span', 'rich-bib-count', bibCount(block.items?.length || 0));
+      const revBadge = el('span', 'rich-card-rev-badge', ['已修订', 'Edited']);
       revBadge.hidden = !(block.dirty || block.items?.some(it => it.dirty));
-      const askBtn = el('button', 'rich-card-btn', '提问 / 批注');
+      const askBtn = el('button', 'rich-card-btn', ['提问 / 批注', 'Ask / Note']);
       askBtn.type = 'button';
       askBtn.onclick = () => askBlock(block, section);
-      const toggleBtn = el('button', 'rich-card-btn', '源码');
+      const toggleBtn = el('button', 'rich-card-btn', ['源码', 'Source']);
       toggleBtn.type = 'button';
       actions.append(countTag, revBadge, askBtn, toggleBtn);
       head.append(heading, actions);
@@ -2231,14 +2265,14 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
         li.dataset.bibKey = item.key || '';
         li.dataset.bibIdx = String(idx);
         const badge = el('span', 'rich-bib-num', formatBibItemBadge(item, idx, numbers.citations));
-        badge.title = item.key ? `引用键：\\cite{${item.key}}` : '';
+        bindUI(badge, item.key ? ['引用键：', 'Citation key: '].map(s => s + `\\cite{${item.key}}`) : '', 'title');
         const ed = el('div', 'rich-bib-text');
         bindField(ed, item, sync);
         li.append(badge, ed);
         listEl.append(li);
       });
       if (!block.items?.length) {
-        section.append(el('div', 'rich-bib-empty', '当前参考文献环境暂无条目，可点击右上角“源码”进行编辑。'));
+        section.append(el('div', 'rich-bib-empty', ['当前参考文献环境暂无条目，可点击右上角“源码”进行编辑。', 'No references yet. Click Source to add entries.']));
       } else {
         section.append(listEl);
       }
@@ -2260,9 +2294,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       heading.append(el('span', 'rich-bib-title', bibTitle));
       const actions = el('div', 'rich-bib-actions');
       if (block.target) actions.append(el('code', 'rich-input-path', block.target + '.bib'));
-      if (bblItems.length) actions.append(el('span', 'rich-bib-count', `${bblItems.length} 条`));
+      if (bblItems.length) actions.append(el('span', 'rich-bib-count', bibCount(bblItems.length)));
       if (onReveal) {
-        const openBtn = el('button', 'rich-card-btn', '在源码查看');
+        const openBtn = el('button', 'rich-card-btn', ['在源码查看', 'View source']);
         openBtn.type = 'button';
         openBtn.onclick = () => onReveal(source.slice(0, block.start).split('\n').length);
         actions.append(openBtn);
@@ -2276,7 +2310,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
           const li = el('li', 'rich-bib-item');
           li.dataset.bibKey = entry.key || '';
           const badge = el('span', 'rich-bib-num', formatBibItemBadge(entry, idx, numbers.citations));
-          badge.title = entry.key ? `引用键：\\cite{${entry.key}}` : '';
+          bindUI(badge, entry.key ? ['引用键：', 'Citation key: '].map(s => s + `\\cite{${entry.key}}`) : '', 'title');
           const textEl = el('div', 'rich-bib-text is-readonly');
           renderTokensInto(textEl, cleanBblDisplayLatex(entry.raw || ''));
           for (const c of textEl.querySelectorAll('.rich-chip')) c.style.pointerEvents = 'none';
@@ -2287,9 +2321,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       } else {
         const hint = el('div', 'rich-bib-empty');
         hint.append(
-          document.createTextNode('参考文献由外部书目库 '),
+          el('span', '', ['参考文献由外部书目库 ', 'References are generated from ']),
           el('code', 'rich-input-path', block.target || 'biblatex'),
-          document.createTextNode(' 生成；刷新编译 PDF 后可在此展示已编译的参考文献条目。')
+          el('span', '', [' 生成；刷新编译 PDF 后可在此展示已编译的参考文献条目。', '. Recompile the PDF to see the bibliography here.'])
         );
         section.append(hint);
       }
@@ -2300,11 +2334,11 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       const strip = el('div', 'rich-block rich-input-strip');
       strip.dataset.blockId = block.id;
       strip.append(
-        el('span', 'rich-card-badge', '外部子文件'),
+        el('span', 'rich-card-badge', ['外部子文件', 'Included file']),
         el('code', 'rich-input-path', block.target)
       );
       if (onReveal) {
-        const openBtn = el('button', 'rich-card-btn', '在源码查看');
+        const openBtn = el('button', 'rich-card-btn', ['在源码查看', 'View source']);
         openBtn.type = 'button';
         openBtn.onclick = () => onReveal(source.slice(0, block.start).split('\n').length);
         strip.append(openBtn);
@@ -2347,9 +2381,9 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const card = el('details', 'rich-block rich-raw-card');
     card.dataset.blockId = block.id;
     const sum = el('summary', 'rich-raw-summary');
-    const revBadge = el('span', 'rich-card-rev-badge', '已修订');
+    const revBadge = el('span', 'rich-card-rev-badge', ['已修订', 'Edited']);
     revBadge.hidden = !block.dirty;
-    sum.append(el('span', '', `LaTeX 源码块${block.env ? ' · ' + block.env : ''}`), revBadge);
+    sum.append(el('span', '', ['LaTeX 源码块', 'LaTeX source'].map(s => s + (block.env ? ' · ' + block.env : ''))), revBadge);
     const area = el('textarea', 'rich-code-area');
     area.value = block.editedRaw ?? block.raw;
     area.spellcheck = false;
@@ -2504,7 +2538,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       if (blk) {
         const rawTex = blk.editedRaw ?? blk.raw;
         writeClipboardEvent(e, rawTex, {kind: 'display-math', tex: rawTex});
-        say?.('已复制公式，可直接 Ctrl+V 粘贴。');
+        say?.(tr('已复制公式，可直接 Ctrl+V 粘贴。', 'Equation copied. Press Ctrl+V to paste.'));
       }
     }
   });
@@ -2817,8 +2851,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     return anchor.scrollTop;
   }
 
-  function restoreScroll() {
-    const anchor = pendingScrollRestore;
+  function restoreScroll(anchor = pendingScrollRestore) {
     if (!anchor || container.hidden || container.clientHeight <= 0) return false;
     pendingScrollRestore = null;
     const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
@@ -2950,7 +2983,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   }
 
   function getSnapshot() {
-    if (composing) throw new Error('请先完成输入法选字。');
+    if (composing) throw new Error(tr('请先完成输入法选字。', 'Finish composing the current text first.'));
     // A keystroke after Ctrl+S starts a new undo group even on a slow save.
     if (undoStack.length) undoStack.at(-1).ts = 0;
     const before = checkpoint?.local ?? source;
@@ -3224,7 +3257,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
   function setSyncBound(enabled) {
     syncBound = !!enabled;
     btnSyncBind.setAttribute('aria-pressed', String(syncBound));
-    syncLabel.textContent = syncBound ? '已绑定翻页' : '绑定左栏翻页';
+    bindUI(syncLabel, syncBound ? ['已绑定翻页', 'Scrolling linked'] : ['绑定左栏翻页', 'Link scrolling']);
   }
 
   function lineOfOffset(offset) {
@@ -3248,10 +3281,10 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     const del = ops.find(o => o.op === 'deleted')?.units;
     const add = ops.find(o => o.op === 'added')?.units;
     const fmtSnip = units => unitsToPlainText(units).replace(/\s+/g, ' ').trim().slice(0, 18);
-    if (del && add) return `替换「${fmtSnip(del)}」→「${fmtSnip(add)}」`;
-    if (del) return `删除「${fmtSnip(del)}」`;
-    if (add) return `添加「${fmtSnip(add)}」`;
-    return '已修订';
+    if (del && add) return tr(`替换「${fmtSnip(del)}」→「${fmtSnip(add)}」`, `Replace “${fmtSnip(del)}” with “${fmtSnip(add)}”`);
+    if (del) return tr(`删除「${fmtSnip(del)}」`, `Delete “${fmtSnip(del)}”`);
+    if (add) return tr(`添加「${fmtSnip(add)}」`, `Add “${fmtSnip(add)}”`);
+    return tr('已修订', 'Edited');
   }
 
   function getPendingRevisions() {
@@ -3265,25 +3298,25 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
       if (!pending(b)) continue;
       index++;
       let anchorOffset = b.start;
-      let action = '修订';
+      let action = tr('修订', 'Edit');
       let summary = '';
       const node = blockEls.get(b.id);
 
       if (b.inserted) {
-        action = '新增';
+        action = tr('新增', 'Insertion');
         anchorOffset = Math.max(0, b.start - 1);
         const body = (b.editedRaw ?? b.raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 22);
-        summary = b.kind === 'math' ? '新增独立公式' : (body ? `新增段落：${body}` : '新增段落');
+        summary = b.kind === 'math' ? tr('新增独立公式', 'New display equation') : (body ? tr(`新增段落：${body}`, `New paragraph: ${body}`) : tr('新增段落', 'New paragraph'));
       } else if (b.deleted) {
-        action = '删除';
+        action = tr('删除', 'Deletion');
         anchorOffset = b.start;
         const body = b.raw.replace(/\s+/g, ' ').trim().slice(0, 22);
-        summary = body ? `删除段落：${body}` : '删除段落';
+        summary = body ? tr(`删除段落：${body}`, `Deleted paragraph: ${body}`) : tr('删除段落', 'Deleted paragraph');
       } else if (hasCap && !(b.dirty && b.editedRaw !== null && b.editedRaw !== b.raw)) {
         const dOff = firstDiffOffset(b.caption.inner, b.caption.editedInner);
         anchorOffset = b.caption.innerStart + Math.min(dOff, Math.max(0, b.caption.inner.length - 1));
         const ed = node?.querySelector('.rich-caption-edit');
-        summary = (b.kind === 'figure' ? '图注：' : '表注：') + (summarizeTrack(ed?._track) || '已修订');
+        summary = (b.kind === 'figure' ? tr('图注：', 'Figure caption: ') : tr('表注：', 'Table caption: ')) + (summarizeTrack(ed?._track) || tr('已修订', 'Edited'));
       } else if (dirtyItem) {
         const dOff = firstDiffOffset(dirtyItem.raw, dirtyItem.editedRaw);
         anchorOffset = dirtyItem.start + Math.min(dOff, Math.max(0, dirtyItem.raw.length - 1));
@@ -3291,22 +3324,22 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
           const itemIdx = b.items.indexOf(dirtyItem);
           const ed = node?.querySelectorAll('.rich-bib-text')?.[itemIdx];
           const badge = formatBibItemBadge(dirtyItem, itemIdx, getNumbers?.()?.citations);
-          summary = `参考文献 ${badge}：` + (summarizeTrack(ed?._track) || '已修订');
+          summary = tr(`参考文献 ${badge}：`, `Reference ${badge}: `) + (summarizeTrack(ed?._track) || tr('已修订', 'Edited'));
         } else {
-          summary = '列表项已修订';
+          summary = tr('列表项已修订', 'List item edited');
         }
       } else {
         const dOff = firstDiffOffset(b.raw, b.editedRaw);
         anchorOffset = b.start + Math.min(dOff, Math.max(0, b.raw.length - 1));
         const ed = node?.querySelector('.rich-prose, .rich-heading-edit, .rich-meta-edit, .rich-keywords-edit');
-        if (ed?._track) summary = (b.kind === 'keywords' ? '关键词：' : '') + summarizeTrack(ed._track);
-        else if (b.kind === 'bibliography') summary = '参考文献源码已修订';
-        else if (b.metaType === 'affil-kv') summary = '单位信息已修订';
-        else if (b.kind === 'math') summary = '独立公式已修订';
-        else if (b.kind === 'figure') summary = '插图源码已修订';
-        else if (b.kind === 'table') summary = '表格源码已修订';
-        else if (b.kind === 'preamble') summary = '导言区已修订';
-        else summary = '内容已修订';
+        if (ed?._track) summary = (b.kind === 'keywords' ? tr('关键词：', 'Keywords: ') : '') + summarizeTrack(ed._track);
+        else if (b.kind === 'bibliography') summary = tr('参考文献源码已修订', 'Reference source edited');
+        else if (b.metaType === 'affil-kv') summary = tr('单位信息已修订', 'Affiliation edited');
+        else if (b.kind === 'math') summary = tr('独立公式已修订', 'Display equation edited');
+        else if (b.kind === 'figure') summary = tr('插图源码已修订', 'Figure source edited');
+        else if (b.kind === 'table') summary = tr('表格源码已修订', 'Table source edited');
+        else if (b.kind === 'preamble') summary = tr('导言区已修订', 'Preamble edited');
+        else summary = tr('内容已修订', 'Content edited');
       }
 
       list.push({
@@ -3399,6 +3432,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
 
   return {
     load,
+    refreshFigures,
     assemble,
     dirtyCount,
     isDirty: () => dirtyCount() > 0,
@@ -3422,7 +3456,7 @@ export function mountRichEditor({container, pdfjs, getNumbers, onDirtyChange, on
     resolveConflicts: changes => resolveConflicts(stickyBar, changes),
     setSaving(busy) {
       btnRevert.disabled = busy;
-      btnRevert.title = busy ? '正在推送，仍可继续输入和逐处撤销' : '撤销全部未推送的修订';
+      bindUI(btnRevert, busy ? ['正在推送，仍可继续输入和逐处撤销', 'Applying edits. You can keep typing or revert individual changes.'] : ['撤销全部未推送的修订', 'Revert all pending changes'], 'title');
     },
     editing, getSnapshot, acknowledge,
   };

@@ -1,11 +1,17 @@
-# 🔴 安装 TeXPin · 复制下面的指令发给 AI
+**English**  ·  [简体中文](INSTALL_WITH_AI.zh-CN.md)
+
+# Install TeXPin with an AI assistant
+
+Copy the instructions below into an assistant that can install software on your computer.
 
 ```diff
-- 请在 Windows x64 上安装并配置 TeXPin，沿用符合要求的已有组件，保留现有工程和个人设置。
-- 准备 VS Code 桌面版 1.116+、Python 3.10+ 和 TeX Live（含 ctex、elsarticle 宏包）。
-- 配置环境变量，使 VS Code 能调用 Python、XeLaTeX、latexmk 和 SyncTeX。
-- 从 https://github.com/Yyifanbuilds/TeXPin/releases/latest 下载最新版 Windows x64 安装包。
-- 解压后将 .vsix 安装到我常用的 VS Code 配置文件。若已有其他发行者的同名扩展，先询问我再切换。
-- 按需安装我使用的 AI 扩展，如 Codex、Antigravity（AGY）、Claude Code 或 Copilot。登录由我完成。
-- 在 TeXPin「自定义」中勾选对应客户端，将选区快捷键设为「自动」，保留 VS Code 原有快捷键。
+- Install TeXPin on Windows x64. Reuse compatible tools and keep my current projects and personal settings intact.
+- Check for desktop VS Code 1.116 or later in the 1.x series, Python 3.10+ and TeX Live with ctex and elsarticle. Install missing components.
+- Make sure VS Code can run Python, XeLaTeX, latexmk and SyncTeX from PATH.
+- Download the latest Windows x64 package from https://github.com/Yyifanbuilds/TeXPin/releases/latest.
+- Extract it and install the .vsix in my usual VS Code profile. Ask before switching from a TeXPin extension by another publisher.
+- Install only the AI extensions I use, such as Codex, Antigravity (AGY), Claude Code or Copilot. I will sign in myself.
+- Under Customize in TeXPin, enable those assistants and leave the source shortcut on Auto. Keep my VS Code keybindings.
 ```
+
+[Manual installation and first steps](../README.md#get-started) · [User guide](USAGE.md)

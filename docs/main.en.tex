@@ -1,0 +1,461 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+% Compile with XeLaTeX. Keep the figures folder next to the main file.
+\documentclass[preprint,11pt,a4paper]{elsarticle}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,tabularx,float}
+\usepackage{xcolor}
+\usepackage{geometry}
+\geometry{a4paper,left=27mm,right=27mm,top=25mm,bottom=26mm,headheight=26pt,headsep=11pt,footskip=28pt}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{xurl}
+\usepackage[unicode,hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={Reviewing a LaTeX paper in TeXPin},pdfauthor={TeXPin}}
+\definecolor{navy}{HTML}{1C3F56}
+\definecolor{muted}{HTML}{576E7C}
+\definecolor{linegray}{HTML}{B7C9D0}
+\definecolor{keyred}{HTML}{B42318}
+\captionsetup{font=small,labelfont=bf,labelsep=quad,skip=6pt}
+\setlength{\parindent}{1.5em}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\bibsep}{3pt}
+\urlstyle{same}
+\setcitestyle{numbers,square,sort&compress}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{navy}\sffamily\bfseries TeXPin\quad User tutorial}
+\fancyhead[R]{\small\color{muted}Reviewing a LaTeX paper in VS Code}
+\fancyfoot[L]{\small\color{muted}\sffamily TeXPin}
+\fancyfoot[R]{\small\color{navy}\thepage}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{linegray}\leaders\hrule height 0.45pt\hfill}}
+\fancypagestyle{pprintTitle}{\fancyhead{}\renewcommand{\headrulewidth}{0pt}\renewcommand{\headrule}{}}
+\linespread{1.08}
+\raggedbottom
+
+\begin{document}
+\begin{frontmatter}
+\title{{\LARGE Reviewing a paper in TeXPin}\texorpdfstring{\\[6pt]{\large\color{muted}From a note in the PDF to a change in the source}}{}}
+\author{TeXPin 0.9.3}
+
+\begin{abstract}
+A reviewer notices a denominator in a displayed equation.
+The author needs to check the definition, find every passage that uses it and decide what to change.
+This tutorial follows that review through TeXPin, a VS Code extension that connects a compiled PDF to editable text and the underlying \LaTeX{} source.
+You will annotate a formula, review edits individually and compare two parts of a manuscript.
+You can also pass a set of notes and the corresponding source lines to an AI assistant, then check the resulting changes.
+\end{abstract}
+
+\begin{keyword}
+TeXPin \sep \LaTeX{} \sep PDF annotation \sep revision tracking \sep VS Code
+\end{keyword}
+\end{frontmatter}
+\setlength{\parskip}{3pt plus 0.5pt}
+
+\section{A paper you can practice on}
+
+Consider a paper that defines sample variance on one page and discusses the result several pages later.
+An author reading the discussion may want to keep the definition in sight, mark an ambiguous symbol and finish the paragraph before deciding how to revise it.
+
+A writing assistant can already help rephrase a selection in Word~\cite{word}.
+Overleaf supports comments on a shared manuscript~\cite{overleaf}, and LaTeX Workshop connects a PDF to its source in VS Code~\cite{workshop}.
+The practical difficulty in a long review is keeping each request attached to the right lines of source while moving through the paper.
+
+TeXPin~\cite{texpin} records the location of a selected passage or boxed equation as you read.
+Use the examples in Table~\ref{tab:route} to try it on this document, which uses Elsevier's \texttt{elsarticle} class~\cite{elsarticle}.
+If you need to install the extension, start with Section~\ref{sec:install}.
+
+\begin{table}[H]
+\centering
+\caption{Three exercises in this manuscript}
+\label{tab:route}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+Task & Start with & What to check \\
+\midrule
+Revise a sentence & Rich Text & Revert one edit while keeping another. \\
+Check a formula & Edit equation & Compare the denominator and the label. \\
+Review several notes & Attach to chat & Match each request to the relevant source. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+\section{Open the PDF and find the source}
+\label{sec:preview}
+
+\subsection{Open the main file}
+Open the project folder in a trusted local VS Code window.
+Select the file containing the preamble, here \texttt{main.en.tex}.
+Press \texttt{Ctrl+Shift+P} and run \textbf{TeXPin: Open Paper in TeXPin}.
+You can also right-click the main file, choose \textbf{Choose PDF Viewer} and select TeXPin.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/en/preview.png}
+\caption{The preview toolbar keeps the build command, view switch and notes within reach.}
+\label{fig:preview}
+\end{figure}
+
+\subsection{Find a phrase or a line}
+Press \texttt{Ctrl+F} in the PDF and search for “sample variance”.
+Use \texttt{Enter} for the next match, \texttt{Shift+Enter} for the previous one and \texttt{Esc} to close the search.
+Choose \textbf{Select} on the toolbar before selecting text.
+
+Double-click the \textbf{right mouse button} on a paragraph or equation to jump to the corresponding source in VS Code.
+To go back, place the cursor on a source line and run \textbf{TeXPin: Go to Current Source Line in Preview}.
+SyncTeX can land on a nearby line in a long paragraph or complex formula.
+Read the surrounding text before making a change.
+
+\subsection{Check which version you are reading}
+After editing the source, save it and click \textbf{Refresh PDF}.
+Open the adjacent menu to choose the compiler.
+Enable auto-save before auto-compile.
+\textcolor{keyred}{Pending rich text edits still need to be applied.}
+If a build fails, start with the first error in the log.
+
+TeXPin builds the preview in a separate folder, leaving the project's PDF intact.
+Use \textbf{Download PDF} in the File menu to share the current build.
+
+\newpage
+\subsection{Navigate by page or section}
+\label{sec:nav}
+Drag the page indicator on the right edge to turn pages.
+It displays the current page and the total page count.
+Hover over it or click it to open the outline.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.64\linewidth]{figures/en/outline.png}
+\caption{The wheel shows sections on the right and their subsections on the left.}
+\label{fig:outline}
+\end{figure}
+
+\noindent\textbf{Wheel.}
+Scroll or drag the list on the right until “Annotate a passage or equation” reaches the center.
+Turn the subsection list on the left and click “Make a request specific”.
+Browsing the wheel leaves the manuscript where it is until you choose a heading.
+
+\noindent\textbf{Timeline.}
+Switch to Timeline at the top of the outline.
+Scroll the list in document order and click a heading.
+You can also change the outline style in Settings.
+
+\subsection{Magnify an equation}
+\label{sec:zoom}
+Scroll over the PDF to turn pages.
+Hold \texttt{Ctrl} while scrolling to zoom, or hover over the percentage on the toolbar.
+Scroll or drag the dial from 50\% to 200\%.
+Click the percentage to alternate between 100\% and 120\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.68\linewidth]{figures/en/zoom.png}
+\caption{The zoom dial lets you enlarge a formula without leaving the page.}
+\label{fig:zoom}
+\end{figure}
+
+Hold Space and drag to pan the page.
+Release Space to select text again.
+For repeated panning, click \textbf{Select} to switch to \textbf{Pan}.
+In Rich Text, inline math scales with the paragraph while display equations and figures keep their size.
+
+\newpage
+\subsection{Set the interface and paper colors separately}
+\label{sec:theme}
+Choose \textbf{Theme} for the toolbars and panels, then \textbf{PDF background} for the paper.
+The interface offers ten light and ten dark themes.
+For the paper, choose the original white, one of six light backgrounds or one of six dark backgrounds.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.93\linewidth]{figures/en/settings.png}
+\caption{Language, paper color, outline style and interface theme are independent settings.}
+\label{fig:settings}
+\end{figure}
+
+\subsection{Check color and contrast}
+Try the same passage on white paper and a light green background.
+For evening reading, pair a dark interface with dark gray paper.
+These settings affect the preview in both panes.
+They leave the PDF on disk unchanged.
+\textcolor{keyred}{Return to White (original) to judge the colors of a plot}, particularly when the legend uses pale lines or several similar shades.
+
+\subsection{Switch languages as you read}
+Click the language button next to the gear to switch between English and Simplified Chinese.
+TeXPin remembers your choice.
+Choose \textbf{Language} and then \textbf{System} to go back to automatic selection.
+Your text, equations, notes and pending edits stay in their original language.
+Commands in VS Code use the editor's display language.
+
+\newpage
+\section{Revise a paragraph}
+\label{sec:rich}
+
+\subsection{Make two edits and undo the first}
+Switch to \textbf{Rich Text}.
+Click in a paragraph to type or select a phrase to replace it.
+Use this sentence for practice.
+
+The two estimates are nearly equal when the sample is small.
+The difference becomes clear as the sample size increases.
+
+Delete “nearly” and its trailing space.
+Then replace “clear” with “easier to see”.
+In \textbf{All}, each change has a number within its paragraph.
+The minus sign counts deleted characters and the plus sign counts additions.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/en/revision.png}
+\caption{Two changes in one paragraph. Click the first Revert button to restore “nearly” and keep the second edit.}
+\label{fig:revision}
+\end{figure}
+
+Click a number in the text to inspect the change.
+The count in the toolbar opens \textbf{Pending changes}, where you can locate and revert an earlier edit.
+\textbf{Simple} collapses the details.
+\textbf{Clean} hides the markup.
+You can keep editing in all three views.
+
+\subsection{Keep working while the source changes}
+If an assistant saves a new conclusion while you edit the abstract, press \texttt{Ctrl+S} or click \textbf{Apply edits}.
+TeXPin merges independent changes and rebuilds the PDF.
+When two edits overlap, choose a version, merge by hand or click \textbf{Decide later} to keep your draft.
+Save any unsaved source changes in VS Code first.
+\textcolor{keyred}{Text entered while TeXPin saves stays in your next draft.}
+
+\subsection{Insert a paragraph or citation}
+Press \texttt{Enter} at the end of a heading or click the plus sign between blocks.
+Use \texttt{Ctrl+Z} to undo and \texttt{Ctrl+Y} to redo.
+The toolbar also provides bold, italics and citations.
+Enter a citation key that exists in the project.
+
+After applying your edits, \textbf{Format TeX} can put each sentence on its own source line.
+Review line breaks separately from changes to the wording.
+
+\newpage
+\section{Check a displayed equation}
+\label{sec:math}
+A note is useful when several definitions need checking together.
+For a local correction, you can work directly on the equation in Rich Text.
+
+\subsection{Inline math and display equations}
+Press \texttt{Ctrl+M} for inline math or use \textbf{Equation} for a display.
+For an existing equation, click \textbf{Edit equation}.
+The source opens below the typeset expression.
+Review the preview as you type and click \textbf{Hide source} to return to reading.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.86\linewidth]{figures/en/equation.png}
+\caption{The sample variance and its source. Keep the label when changing a formula.}
+\label{fig:equation}
+\end{figure}
+
+\subsection{Fractions, indices and square roots}
+For real observations $x_1,\ldots,x_n$ with $n\geq 2$, the arithmetic mean is
+\begin{equation}
+  \bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i .
+  \label{eq:mean}
+\end{equation}
+The sample variance and sample standard deviation are
+\begin{equation}
+  s^2 = \frac{1}{n-1}\sum_{i=1}^{n}(x_i-\bar{x})^2 ,
+  \label{eq:variance}
+\end{equation}
+\begin{equation}
+  s = \sqrt{s^2} .
+  \label{eq:std}
+\end{equation}
+The root mean square and the mean absolute deviation about the mean are
+\begin{equation}
+  x_{\mathrm{rms}} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}x_i^2} ,
+  \label{eq:rms}
+\end{equation}
+\begin{equation}
+  D = \frac{1}{n}\sum_{i=1}^{n}\lvert x_i-\bar{x}\rvert .
+  \label{eq:mad}
+\end{equation}
+
+Compare the denominator $n-1$ in Eq.~\eqref{eq:variance} with $n$ in Eq.~\eqref{eq:rms}.
+When editing, \textcolor{keyred}{keep the original \texttt{\string\label}} and check the cross-references after rebuilding.
+
+\newpage
+\section{Annotate a passage or equation}
+\label{sec:review}
+
+\subsection{Save a note}
+Select a sentence in the PDF and click \textbf{Ask / Note} or press \texttt{Enter}.
+Type your request.
+Press \texttt{Shift+Enter} for a line break and \texttt{Enter} or the up arrow to save.
+A numbered marker appears beside the passage.
+Keep reading and return to the note later.
+
+\subsection{Draw a box around a formula}
+Fractions, roots and subscripts can be hard to select in reading order.
+Start in the margin beside Eq.~\eqref{eq:variance}.
+Hold the left mouse button and drag a rectangle around the whole equation.
+Enable \textbf{Open the note composer after a box selection} in Settings if you want to start typing as soon as you release the mouse.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/en/comment.png}
+\caption{A focused note identifies the denominator in question and the parts of the equation to preserve.}
+\label{fig:comment}
+\end{figure}
+
+\subsection{Ask now or review later}
+The right arrow lets you ask an assistant about a single selection.
+This question stays out of the pending notes list.
+If Antigravity's native send command is available, it sends directly to the active chat.
+\textcolor{keyred}{Check the conversation and clear unrelated draft text first.}
+Use the up arrow to save a note for later review.
+
+\subsection{Make a request specific}
+\label{sec:advice}
+“Check this formula” leaves the reviewer guessing which part matters.
+A more useful note reads, “Check the denominator in the sample variance formula.
+If it is correct, keep the equation and its number as they are and define $n$ when it first appears.”
+The request tells the reader what to verify and which details to preserve.
+
+\newpage
+\subsection{Send a set of notes to an assistant}
+\label{sec:batch}
+Open \textbf{Notes} to review the list.
+Click a note number in the PDF to focus its editor.
+Drag the divider to resize the pane.
+The note text size setting changes the text while leaving the heading at its usual size.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/en/batch.png}
+\caption{The notes pane keeps each request with its selection. Review both before attaching the batch.}
+\label{fig:batch}
+\end{figure}
+
+\noindent\textbf{Check the passages.}
+Edit ambiguous wording and remove duplicate requests.
+If a passage has moved, select the text again.
+A note without a reliable location remains in the list and is left out of the batch.
+
+\noindent\textbf{Attach the notes.}
+Under \textbf{Customize}, enable the assistants you use.
+TeXPin supports Codex, Antigravity, Claude and Copilot.
+Leave each source shortcut on \textbf{Auto} to use the extension's own command.
+For example, open your existing Codex chat~\cite{codex}, return to TeXPin, click \textbf{Attach to chat} and select Codex.
+The source selections are attached and your notes are copied.
+Press \texttt{Ctrl+V} in the chat and review the message before sending it.
+
+\noindent\textbf{Check the result.}
+The assistant edits the source.
+TeXPin displays the rebuilt paper.
+Check each request against the actual change, including the symbols, units, numbering and cross-references.
+
+\subsection{Keep an audit trail}
+TeXPin appends archive instructions to a batch.
+When the assistant records the actual changes and the completion marker, TeXPin refreshes the PDF.
+\textcolor{keyred}{Only acknowledged notes that you have not edited since are cleared.}
+New or unresolved notes remain.
+Look for \texttt{history-001.md} and subsequent volumes in the \texttt{TeXPin} folder beside the main file.
+
+\newpage
+\section{Compare two parts of a paper}
+\label{sec:compare}
+
+\subsection{Keep the definition in sight}
+Click \textbf{Compare} and leave the reference PDF on page~\pageref{eq:variance}.
+In the right pane, open the example request on page~\pageref{sec:advice}.
+Check that the request refers to sample variance and that it identifies the correct denominator.
+Scroll and zoom each pane independently.
+Drag the divider to give a long equation more room.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/en/compare.png}
+\caption{The definition on the left and the review request on the right refer to the same equation. Each pane has its own page position and zoom.}
+\label{fig:compare}
+\end{figure}
+
+\subsection{Read on the left and revise on the right}
+Switch the right pane to Rich Text.
+Double-click a sentence with the left mouse button in either pane to align the other pane.
+Use \textbf{Link scrolling} to keep the two views together as you read.
+The reference PDF is read-only, but you can select text and add notes.
+Apply your edits to see the revised typesetting.
+
+\subsection{Check the right evidence}
+Both views show the same manuscript.
+To check exactly what changed between versions, review a source diff.
+Table~\ref{tab:review} suggests which view to use for each question.
+
+\begin{table}[H]
+\centering
+\caption{Choosing a view for the final review}
+\label{tab:review}
+\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+Question & Where to look \\
+\midrule
+Are the symbols consistent? & Compare the definition and its use in two PDF panes. \\
+Did a line break move? & Check the refreshed PDF at the original zoom. \\
+Which words changed? & Use All in Rich Text or inspect the saved source diff. \\
+Did a request remain open? & Check Notes and the corresponding history entry. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+\section{Install TeXPin and open this tutorial}
+\label{sec:install}
+
+\subsection{Prepare a local workspace}
+TeXPin 0.9.3 runs on Windows x64 with desktop VS Code 1.116 or a later 1.x release, Python 3.10 or later, and a local \TeX{} distribution with SyncTeX.
+Use XeLaTeX and \texttt{elsarticle} for this tutorial.
+The Chinese edition also needs \texttt{ctex}.
+For guided setup, copy the \href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/INSTALL_WITH_AI.md}{\textcolor{keyred}{installation instructions}} into an assistant that can install software on your PC.
+
+\subsection{Install the VSIX}
+Extract \texttt{TeXPin-0.9.3-Windows-x64.zip}.
+Press \texttt{Ctrl+Shift+P} in VS Code, run \textbf{Extensions: Install from VSIX}~\cite{vsix} and select \texttt{texpin-0.9.3-win32-x64.vsix}.
+Run \textbf{Developer: Reload Window}.
+
+\subsection{Check the setup}
+\textcolor{keyred}{Keep \texttt{main.en.tex} beside the \texttt{figures} folder.}
+Open that folder's parent in VS Code.
+If you trust the project, open the paper as described in Section~\ref{sec:preview}.
+Check the figures, double-right-click a paragraph to locate the source, then open Eq.~\eqref{eq:mean} in Rich Text.
+
+If you see a regular PDF viewer, select TeXPin from the main file.
+If Python is missing, set \texttt{latexPdfWorkbench.pythonPath} to the full path of \texttt{python.exe}.
+You can read, edit and annotate locally without an AI extension.
+Install and sign in to an assistant only if you plan to share notes with it.
+
+\section{Finish the review}
+Return to the sample variance example and verify the denominator, label and reference in the rebuilt PDF.
+Review the source diff and check any outstanding notes before sharing the paper.
+
+\begingroup
+\footnotesize
+\begin{thebibliography}{9}
+\bibitem{word}
+Microsoft. \href{https://support.microsoft.com/en-us/word/copilot/rewrite-text-with-copilot-in-word}{Rewrite text with Copilot in Word}. Microsoft Support.
+\bibitem{overleaf}
+Overleaf. \href{https://docs.overleaf.com/collaborating/commenting}{Commenting}. Overleaf Documentation.
+\bibitem{workshop}
+James Yu et al. \href{https://github.com/James-Yu/LaTeX-Workshop/wiki/View}{Viewing \& SyncTeX}. LaTeX Workshop Wiki.
+\bibitem{texpin}
+TeXPin. \href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/USAGE.md}{Using TeXPin}. VS Code extension 0.9.3.
+\bibitem{elsarticle}
+Elsevier. \href{https://ctan.org/pkg/elsarticle}{elsarticle: Class for articles for submission to Elsevier journals}. CTAN.
+\bibitem{codex}
+OpenAI. \href{https://developers.openai.com/codex/ide/}{Codex IDE extension}. Codex Documentation.
+\bibitem{vsix}
+Microsoft. \href{https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_install-from-a-vsix}{Install from a VSIX}. Visual Studio Code Documentation.
+\end{thebibliography}
+\endgroup
+\end{document}

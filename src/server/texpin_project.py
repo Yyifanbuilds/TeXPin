@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from contextvars import ContextVar
 from hashlib import sha256
 from pathlib import Path
 from threading import RLock
@@ -23,11 +24,20 @@ TEX_ENCODING = "utf-8"
 MAX_SOURCE = 8 * 1024 * 1024
 
 
+# Each HTTP worker translates its own request. Never share a global preference
+# between preview tabs, even when they are backed by the same paper.
+ui_language = ContextVar("ui_language", default="zh")
+
+
+def tr(zh: str, en: str) -> str:
+    return en if ui_language.get() == "en" else zh
+
+
 def snapshot(path: Path):
     with path.open("rb") as stream:
         data = stream.read(MAX_SOURCE + 1)
     if len(data) > MAX_SOURCE:
-        raise ValueError("源码文件超过 8 MB。")
+        raise ValueError(tr("源码文件超过 8 MB。", "The source file exceeds 8 MB."))
     path_key = str(path).encode("utf-8")
     return {"path": str(path), "name": path.name, "source": data.decode("utf-8-sig"),
             "version": sha256(path_key + b"\0" + data).hexdigest()}
@@ -35,10 +45,10 @@ def snapshot(path: Path):
 
 def project_source(root: Path, value, extensions=SOURCES):
     if not isinstance(value, str) or not value.strip() or "\0" in value:
-        raise ValueError("请选择项目中的 .tex、.md 或 .markdown 文件。")
+        raise ValueError(tr("请选择项目中的 .tex、.md 或 .markdown 文件。", "Choose a .tex, .md or .markdown file in the project."))
     path = (root / value).resolve()
     if not path.is_relative_to(root) or path.suffix.casefold() not in extensions or not path.is_file():
-        raise ValueError("文件必须位于当前项目目录内。")
+        raise ValueError(tr("文件必须位于当前项目目录内。", "Choose a file inside the current project folder."))
     return path
 
 
@@ -115,7 +125,7 @@ def recorded_inputs(recorder, cwd, project_root, private):
 
 def engine_for(source, chosen="auto", markdown=False):
     if chosen not in (*PROGRAMS, "auto"):
-        raise ValueError("不支持的 TeX 编译引擎。")
+        raise ValueError(tr("不支持的 TeX 编译引擎。", "Unsupported TeX engine."))
     directive = re.search(r"^[ \t]*%[ \t]*!\s*TeX\s+program\s*=\s*(\w+)", "\n".join(source.splitlines()[:20]), re.M | re.I)
     if chosen != "auto":
         return chosen
@@ -153,7 +163,7 @@ def run_compile(entry, build, engine, installer, force=False):
     cwd = entry.parent
     exe = shutil.which(engine)
     if not exe:
-        raise FileNotFoundError(f"未找到本机 {engine}。请检查 TeX 安装及 PATH。")
+        raise FileNotFoundError(tr(f"未找到本机 {engine}。请检查 TeX 安装及 PATH。", f"Could not find {engine}. Check your TeX installation and PATH."))
     flag = installer_option(exe, installer, cwd)
     common = ["-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-halt-on-error", "-recorder"]
     latexmk = shutil.which("latexmk")
@@ -181,7 +191,7 @@ def run_compile(entry, build, engine, installer, force=False):
                 processor = "biber" if use_biber else "bibtex"
                 binary = shutil.which(processor)
                 if not binary:
-                    raise FileNotFoundError(f"未找到本机 {processor}。")
+                    raise FileNotFoundError(tr(f"未找到本机 {processor}。", f"Could not find {processor} on this computer."))
                 env_name = "BIBINPUTS"
                 extra = os.environ.get(env_name, "")
                 # BibTeX/Biber must find the original bibliography while writing into the private directory.
@@ -451,7 +461,7 @@ def markdown_to_tex(source, root):
 def synctex_records(args, cwd):
     executable = shutil.which("synctex")
     if not executable:
-        raise FileNotFoundError("未找到本机 synctex 命令。")
+        raise FileNotFoundError(tr("未找到本机 synctex 命令。", "Could not find the synctex command on this computer."))
     _, output = tool([executable, *args], cwd, timeout=8)
     matches = []
     data = {}
@@ -504,10 +514,10 @@ class Project:
 
     def select(self, value, version):
         if not isinstance(value, str) or not value.strip() or "\0" in value:
-            raise ValueError("请输入论文主文件。")
+            raise ValueError(tr("请输入论文主文件。", "Enter the path to the main file."))
         with self.lock:
             if snapshot(self.main)["version"] != version:
-                raise ValueError("源码已更新，请刷新 PDF 后再切换项目。")
+                raise ValueError(tr("源码已更新，请刷新 PDF 后再切换项目。", "The source has changed. Refresh the PDF before switching projects."))
             chosen = (self.root / Path(value).expanduser()).resolve(strict=True)
             target = project_source(chosen.parent, str(chosen))
             snap = snapshot(target)
@@ -599,10 +609,10 @@ class Project:
                 sync = flat
             if code or not pdf.is_file() or not sync.is_file():
                 if not self.error:
-                    self.error = {"message": "编译失败，请查看日志。"}
+                    self.error = {"message": tr("编译失败，请查看日志。", "Compilation failed. Check the build log.")}
                 return {**self.status(False, True), "ok": False}
             if snapshot(main)["version"] != snap["version"] or any(file_stamp(p) != stamp for p, stamp in before.items()):
-                self.error = {"message": "源码在编译时发生变化，请刷新 PDF。"}
+                self.error = {"message": tr("源码在编译时发生变化，请刷新 PDF。", "The source changed during compilation. Refresh the PDF.")}
                 return {**self.status(False, True), "ok": False}
 
             self.recorded[main] = recorded_inputs(build / (path.stem + ".fls"), path.parent, self.root, self.private)
@@ -634,14 +644,14 @@ class Project:
             for art in (self.active, *self.previous):
                 if art and art["id"] == revision:
                     return art["path"]
-        raise FileNotFoundError("PDF 已更新。")
+        raise FileNotFoundError(tr("PDF 已更新。", "The PDF has changed."))
 
     def _reverse(self, art, point):
         n, x, y, box = (point.get(k) for k in ("page", "x", "y", "box"))
         if (type(n) is not int or not 1 <= n <= 10000 or not valid_box(box)
                 or type(x) not in (float, int) or type(y) not in (float, int)
                 or not box[0] - 1 <= x <= box[2] + 1 or not box[1] - 1 <= y <= box[3] + 1):
-            raise ValueError("PDF 坐标无效。")
+            raise ValueError(tr("PDF 坐标无效。", "Invalid PDF coordinates."))
         left, _, _, top = box
         # Quantize the query for mouse drags while keeping full precision within one glyph.
         qx, qy = round(x-left, 1), round(top-y, 1)
@@ -666,13 +676,13 @@ class Project:
                 return result
             except (KeyError, OSError, ValueError):
                 continue
-        raise ValueError("该处没有对应源码，请右键双击 PDF 正文或公式。")
+        raise ValueError(tr("该处没有对应源码，请右键双击 PDF 正文或公式。", "No matching source here. Double-right-click text or an equation in the PDF."))
 
     def _forward(self, art, data):
         path = project_source(self.root, data.get("path"))
         line, box, page = data.get("line"), data.get("box"), data.get("page")
         if (type(line) is not int or line < 1 or (box is not None and not valid_box(box))):
-            raise ValueError("源码行号或 PDF 页尺寸无效。")
+            raise ValueError(tr("源码行号或 PDF 页尺寸无效。", "Invalid source line number or PDF page size."))
         source = path
         if path == art["main"] and source != art["entry"]:
             source, line = art["entry"], line + 1
@@ -696,7 +706,7 @@ class Project:
             if len(result) == limit:
                 break
         if not result:
-            raise ValueError("这个位置没有对应的 PDF 内容。")
+            raise ValueError(tr("这个位置没有对应的 PDF 内容。", "No PDF content matches this location."))
         return result
 
     def synchronize(self, data):
@@ -708,7 +718,7 @@ class Project:
             if not art or data.get("pdf_revision") != art["id"] or (
                 not allow_stale and (not current["sync"] or data.get("version") != art["version"])
             ):
-                raise ValueError("PDF 或源码已变化，请刷新 PDF 后重新定位。")
+                raise ValueError(tr("PDF 或源码已变化，请刷新 PDF 后重新定位。", "The PDF or source has changed. Refresh the PDF and try again."))
             if direction == "forward":
                 return {"results": self._forward(art, data), "stale": not current["sync"]}
             if direction == "backward":
@@ -716,7 +726,7 @@ class Project:
             if direction == "selection":
                 points = data.get("points")
                 if not isinstance(points, list) or not 1 <= len(points) <= 80:
-                    raise ValueError("PDF 选区位置无效。")
+                    raise ValueError(tr("PDF 选区位置无效。", "Invalid PDF selection."))
                 results = []
                 for point in points:
                     try:
@@ -725,4 +735,4 @@ class Project:
                     except ValueError as error:
                         results.append({"error": str(error)})
                 return {"results": results}
-            raise ValueError("未知的 PDF 定位方向。")
+            raise ValueError(tr("未知的 PDF 定位方向。", "Unknown PDF navigation direction."))

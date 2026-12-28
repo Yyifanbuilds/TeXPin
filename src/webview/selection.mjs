@@ -1,3 +1,4 @@
+import {tr} from './i18n.mjs';
 
 import {literalPdfRange,syncLineRange} from './client.mjs';
 
@@ -691,7 +692,7 @@ export function mountBoxSelection(preview,viewer,actions) {
       r.setStart(node,start);r.setEnd(node,end);return r;
     }))hit.push(chunk);
     const captured=compose(viewer,hit);
-    if(!captured){actions.message('框内没有可选择的文字，请扩大选框。');return;}
+    if(!captured){actions.message(tr('框内没有可选择的文字，请扩大选框。', 'No selectable text here. Try a larger selection.'));return;}
     selection={...captured,kind:'box'};bounds=rect;
     for(const box of selection.rectangles) {
       const at=rectLocation(viewer,box);
@@ -700,7 +701,7 @@ export function mountBoxSelection(preview,viewer,actions) {
       Object.assign(mark.style,{left:at.x+'px',top:at.y+'px',width:at.width+'px',height:at.height+'px'});
       at.view.div.append(mark);marks.push(mark);
     }
-    actions.message('已框选 PDF 内容，右键添加批注 · Esc 取消');
+    actions.message(tr('已框选 PDF 内容，右键添加批注 · Esc 取消', 'PDF selection ready. Right-click to annotate or press Esc to cancel.'));
     actions.onSelect();
   });
   preview.addEventListener('pointercancel',clear);

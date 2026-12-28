@@ -1,3 +1,4 @@
+import {tr} from '../i18n.mjs';
 import {applyEdits, textEdits} from './diff.mjs';
 
 // A shared character can split a single rewrite into "insert + replace".
@@ -31,7 +32,7 @@ export function mergeSource(base, draft, latest, localEdits = null) {
   if (draft === latest || base === latest) return {text: draft, conflicts: []};
   if (base === draft) return {text: latest, conflicts: []};
   const local = localEdits ?? textEdits(base, draft);
-  if (localEdits && applyEdits(base, local) !== draft) throw new Error('修订快照不一致，已保留草稿。');
+  if (localEdits && applyEdits(base, local) !== draft) throw new Error(tr('修订快照不一致，已保留草稿。', 'The revision snapshot is inconsistent. Your draft is safe.'));
   const remote = textEdits(base, latest);
   const changes = [
     ...joinSplitEdits(base, local, remote).map(e => ({...e, mine: true})),
@@ -75,7 +76,7 @@ export function mergeSource(base, draft, latest, localEdits = null) {
     conflicts,
     resolve(choices) {
       if (!Array.isArray(choices) || conflicts.some((_, i) => typeof choices[i] !== 'string')) {
-        throw new Error('请先核对每处重叠修订。');
+        throw new Error(tr('请先核对每处重叠修订。', 'Review each conflicting edit first.'));
       }
       return applyEdits(base, result.map(e => e.conflict === undefined
         ? e : {...e, text: choices[e.conflict]}));
@@ -91,9 +92,9 @@ export async function pushDraft(snapshot, {read, write, resolve, pause}) {
   let merged = false;
   for (let attempt = 0; attempt < 5; attempt++) {
     const current = await read();
-    if (current.path !== path) throw new Error('当前主文件已切换，修订仍保留在原稿中。');
+    if (current.path !== path) throw new Error(tr('当前主文件已切换，修订仍保留在原稿中。', 'The main file has changed. Your edits are still in the original draft.'));
     const latest = current.text;
-    if (before.trim() && !latest.trim()) throw new Error('源码暂时为空。请等待写入完成再推送，草稿已保留。');
+    if (before.trim() && !latest.trim()) throw new Error(tr('源码暂时为空。请等待写入完成再推送，草稿已保留。', 'The source is empty. Wait for the write to finish, then apply your edits again. Your draft is safe.'));
     const plan = mergeSource(before, after, latest, edits);
     merged ||= latest !== before && latest !== after;
     if (plan.conflicts.length) {
@@ -116,5 +117,5 @@ export async function pushDraft(snapshot, {read, write, resolve, pause}) {
     }
     return {text: plan.text, merged, version: latest === plan.text ? current.version : ''};
   }
-  throw new Error('源码仍在连续写入，修订已保留。稍后再按 Ctrl+S 即可继续合并。');
+  throw new Error(tr('源码仍在连续写入，修订已保留。稍后再按 Ctrl+S 即可继续合并。', 'The source is still being written. Your edits are safe. Press Ctrl+S again shortly to resume merging.'));
 }

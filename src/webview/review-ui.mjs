@@ -1,7 +1,8 @@
+import {tr, bindUI, uiElement as create} from './i18n.mjs';
 import {centerPdfHorizontally, keepPdfCentered} from './navigation.mjs';
 
 const shortcutDefaults = {'note-key': 'Ctrl+Shift+Z', 'save-key': 'Enter', 'mode-key': 'Ctrl+Shift+Z'};
-const shortcutLabels = {'note-key': '提问或批注', 'save-key': '保存批注', 'mode-key': 'PDF / 富文本切换'};
+const shortcutLabels = {'note-key': ['提问或批注', 'Ask or annotate'], 'save-key': ['保存批注', 'Save note'], 'mode-key': ['PDF / 富文本切换', 'Switch PDF / Rich Text']};
 
 export const AI_CLIENTS = [
   {id: 'codex', name: 'Codex', keyOption: 'ai-key-codex', defaultKey: '自动', defaultEnabled: true},
@@ -11,7 +12,6 @@ export const AI_CLIENTS = [
 ];
 const defaultEnabledClients = AI_CLIENTS.filter(c => c.defaultEnabled).map(c => c.id);
 
-const create = (tag, values = {}) => Object.assign(document.createElement(tag), values);
 const button = (text, className = 'paperpdf-button') => create('button', {type: 'button', className, textContent: text});
 
 let svgUid = 0;
@@ -34,8 +34,8 @@ function iconButton(paths, label, className = 'paperpdf-button') {
   const btn = create('button', {type: 'button', className});
   btn.append(uiIcon(paths));
   if (label) {
-    btn.title = label;
-    btn.setAttribute('aria-label', label);
+    bindUI(btn, label, 'title');
+    bindUI(btn, label, 'aria-label');
   }
   return btn;
 }
@@ -96,30 +96,30 @@ export function createPdfComparison({primary, mainViewer, PDFViewer, PDFLinkServ
   const bar = create('div', {className: 'paperpdf-compare-toolbar'});
   const scroll = create('div', {id: 'paperpdf-compare-preview', tabIndex: 0});
   scroll.setAttribute('role', 'region');
-  scroll.setAttribute('aria-label', '左侧只读 PDF 对照');
+  bindUI(scroll, ['左侧只读 PDF 对照', 'Read-only PDF on the left'], 'aria-label');
   const pages = create('div', {className: 'pdfViewer'});
-  const label = create('strong', {textContent: '只读对照'});
+  const label = create('strong', {textContent: ['只读对照', 'Reference PDF']});
   const page = create('input', {type: 'number', min: '1', step: '1', value: '1', disabled: true});
-  page.setAttribute('aria-label', '对照栏页码');
+  bindUI(page, ['对照栏页码', 'Reference page number'], 'aria-label');
   const total = create('span', {textContent: '/ —'});
   const width = button('100%');
   width.className = 'paperpdf-compare-zoom-btn';
-  width.title = '点击在 100% 与 120% 之间切换';
-  const ask = button('提问 / 批注');
-  const close = iconButton(['M18 6 6 18', 'M6 6l12 12'], '关闭左侧对照');
+  bindUI(width, ['点击在 100% 与 120% 之间切换', 'Click to switch between 100% and 120%'], 'title');
+  const ask = button(['提问 / 批注', 'Ask / Note']);
+  const close = iconButton(['M18 6 6 18', 'M6 6l12 12'], ['关闭左侧对照', 'Close the reference pane']);
   const toggle = create('button', {type: 'button', className: 'paperpdf-button'});
-  const toggleLabel = create('span', {className: 'btn-label', textContent: '左侧对照'});
+  const toggleLabel = create('span', {className: 'btn-label', textContent: ['左侧对照', 'Compare']});
   toggle.append(uiIcon(['M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z', 'M12 3v18']), toggleLabel);
   toggle.setAttribute('aria-controls', frame.id);
   toggle.setAttribute('aria-expanded', 'false');
-  toggle.title = '左侧打开同一 PDF，可独立或同步翻页';
-  ask.title = '选中左侧 PDF 文字后提问或添加批注';
+  bindUI(toggle, ['左侧打开同一 PDF，可独立或同步翻页', 'Open a second view of this PDF on the left'], 'title');
+  bindUI(ask, ['选中左侧 PDF 文字后提问或添加批注', 'Select text in the reference PDF to ask a question or add a note'], 'title');
   ask.onpointerdown = event => event.preventDefault();
   ask.onclick = () => onAsk(scroll);
 
   const divider = create('div', {id: 'paperpdf-compare-divider', hidden: true, tabIndex: 0});
   divider.setAttribute('role', 'separator');
-  divider.setAttribute('aria-label', '调整对照栏宽度');
+  bindUI(divider, ['调整对照栏宽度', 'Resize the reference pane'], 'aria-label');
   divider.setAttribute('aria-orientation', 'vertical');
   divider.setAttribute('aria-valuemin', '24');
   divider.setAttribute('aria-valuemax', '76');
@@ -127,7 +127,7 @@ export function createPdfComparison({primary, mainViewer, PDFViewer, PDFLinkServ
   scroll.append(pages);
   bar.append(label, page, total, width, ask, close);
   const compareOutlineNode = create('nav', {id: 'paperpdf-compare-outline', className: 'pdf-outline', hidden: true});
-  compareOutlineNode.setAttribute('aria-label', '对照栏章节目录');
+  bindUI(compareOutlineNode, ['对照栏章节目录', 'Reference outline'], 'aria-label');
   frame.append(bar, scroll, compareOutlineNode);
   shell.insertBefore(frame, primary);
   shell.insertBefore(divider, primary);
@@ -139,7 +139,7 @@ export function createPdfComparison({primary, mainViewer, PDFViewer, PDFLinkServ
   let lastOutlineFallback = [];
   let baseFitScale = 0, compareZoomPct = 100, resizeWidth = 0, restoring = false;
   const shown = () => !frame.hidden;
-  const note = message => { status.textContent = message; status.hidden = !message; };
+  const note = message => { bindUI(status, message); status.hidden = !message; };
   const valid = () => shown() && viewer && settled && viewer.pdfDocument;
   const refreshZoomLabel = () => {
     const pct = baseFitScale > 0 && viewer?.currentScale
@@ -230,7 +230,7 @@ export function createPdfComparison({primary, mainViewer, PDFViewer, PDFLinkServ
     const pos = position() || remembered || {page: mainViewer.currentPageNumber || 1, zoomPct: compareZoomPct};
     const turn = ++generation;
     built = revision; settled = false; restoring = true; page.disabled = true; total.textContent = '/ —';
-    note(doc ? '' : '等待 PDF…');
+    note(doc ? '' : ['等待 PDF…', 'Waiting for PDF…']);
     try {
       links.setDocument(doc); viewer.setDocument(doc);
       if (!doc) { void compareOutline?.load(null); return; }
@@ -262,7 +262,7 @@ export function createPdfComparison({primary, mainViewer, PDFViewer, PDFLinkServ
       viewer.update(); onPaint(scroll, viewer);
       void compareOutline?.load(doc, lastOutlineFallback);
     } catch (error) {
-      if (turn === generation) note('对照栏加载失败：' + error.message);
+      if (turn === generation) note(['对照栏加载失败：' + error.message, 'Could not open the reference PDF. ' + error.message]);
     } finally {
       if (turn === generation) restoring = false;
     }
@@ -276,7 +276,7 @@ export function createPdfComparison({primary, mainViewer, PDFViewer, PDFLinkServ
       else delete shell.dataset.paperpdfCompare;
     });
     toggle.setAttribute('aria-expanded', String(open));
-    toggleLabel.textContent = open ? '关闭对照' : '左侧对照';
+    bindUI(toggleLabel, open ? ['关闭对照', 'Close comparison'] : ['左侧对照', 'Compare']);
     if (open) void sync(mainViewer.pdfDocument, ready());
     else {
       generation++; built = ''; settled = false; lastSide = false;
@@ -374,20 +374,20 @@ function readClientConfig(actions) {
 
 function createClientMenu(id, parent, getClients, choose) {
   const choices = create('div', {id, className: 'paperpdf-menu'});
-  choices.setAttribute('aria-label', '选择 AI 客户端');
+  bindUI(choices, ['选择 AI 客户端', 'Select an AI assistant'], 'aria-label');
   choices.setAttribute('popover', 'auto');
   function rebuild() {
     choices.replaceChildren();
     const list = getClients();
     if (!list.length) {
-      choices.append(create('div', {className: 'paperpdf-target-empty', textContent: '请先在当前 VS Code 中启用 AI 扩展，再到「自定义」选择客户端。'}));
+      choices.append(create('div', {className: 'paperpdf-target-empty', textContent: ['请先在当前 VS Code 中启用 AI 扩展，再到「自定义」选择客户端。', 'Enable an AI extension in VS Code, then select it under Customize.']}));
       return;
     }
     for (const client of list) {
       const target = button('', 'paperpdf-target');
       const icon = createClientIcon(client.id);
       const name = create('span', {className: 'paperpdf-target-name', textContent: client.name});
-      const key = create('span', {className: 'paperpdf-target-key', textContent: client.shortcut});
+      const key = create('span', {className: 'paperpdf-target-key', textContent: client.shortcut === '自动' ? ['自动', 'Auto'] : client.shortcut});
       target.append(icon, name, key);
       target.dataset.target = client.id;
       target.onclick = () => {
@@ -417,10 +417,10 @@ function mountDirectSend(actions, getClients) {
   const save = form.querySelector('#chat-quick-send'), direct = form.querySelector('#chat-quick-direct-send');
   const status = quick.querySelector('#chat-quick-status');
   const updateLabel = () => {
-    const names = getClients().map(c => c.name).join(' / ') || 'AI 客户端';
-    const label = '直接交接到当前对话（' + names + '）';
-    direct.title = label;
-    direct.setAttribute('aria-label', label);
+    const names = getClients().map(c => c.name).join(' / ');
+    const label = ['直接交接到当前对话（' + (names || 'AI 客户端') + '）', 'Attach to the current chat in ' + (names || 'your AI assistant')];
+    bindUI(direct, label, 'title');
+    bindUI(direct, label, 'aria-label');
   };
   direct.removeAttribute('data-i18n-title');
   direct.removeAttribute('data-i18n-aria-label');
@@ -430,7 +430,7 @@ function mountDirectSend(actions, getClients) {
     if (direct.getAttribute('aria-busy') === 'true') return;
     direct.setAttribute('aria-busy', 'true');
     status.dataset.error = 'false';
-    status.textContent = '正在交接当前文字…';
+    status.textContent = tr('正在交接当前文字…', 'Preparing the selection…');
     try {
       await actions.direct(target, shortcut);
       status.textContent = '';
@@ -455,28 +455,28 @@ function mountCustomize(actions, systemHost, onClientsChange) {
   const customButton = create('button', {type: 'button', id: 'paperpdf-shortcuts-button'});
   customButton.append(
     uiIcon(['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6']),
-    create('span', {className: 'btn-label', textContent: '自定义'})
+    create('span', {className: 'btn-label', textContent: ['自定义', 'Customize']})
   );
-  customButton.title = '自定义批注快捷键与 AI 客户端';
+  bindUI(customButton, ['自定义批注快捷键与 AI 客户端', 'Customize note shortcuts and AI assistants'], 'title');
 
   const menu = create('div', {id: 'paperpdf-shortcuts', className: 'paperpdf-menu'});
-  menu.setAttribute('aria-label', '自定义');
+  bindUI(menu, ['自定义', 'Customize'], 'aria-label');
 
   const header = create('div', {className: 'custom-header'});
-  header.append(create('strong', {textContent: '自定义'}), create('span', {textContent: '快捷键与 AI 客户端'}));
+  header.append(create('strong', {textContent: ['自定义', 'Customize']}), create('span', {textContent: ['快捷键与 AI 客户端', 'Shortcuts and AI assistants']}));
 
   // Section 1: Quick Shortcuts (Ask/Note, Save Note, PDF <-> Rich-Text Toggle)
   const secNotes = create('div', {className: 'custom-section'});
   secNotes.append(
-    create('div', {className: 'custom-section-title', textContent: '快捷操作'}),
-    create('small', {className: 'custom-hint', textContent: '点击右侧按键框按组合键录入。若「提问或批注」与「PDF / 富文本切换」相同：框选文字或打开芯片/源码时触发提问，未框选时直接切换 PDF 与富文本。'})
+    create('div', {className: 'custom-section-title', textContent: ['快捷操作', 'Keyboard shortcuts']}),
+    create('small', {className: 'custom-hint', textContent: ['点击右侧按键框按组合键录入。若「提问或批注」与「PDF / 富文本切换」相同：框选文字或打开芯片/源码时触发提问，未框选时直接切换 PDF 与富文本。', 'Click a field and press a key combination. If both actions share a shortcut, it opens a note for a selection or an open inline or source editor. Otherwise it switches views.']})
   );
   const noteFields = {};
   for (const [key, value] of Object.entries(shortcutValues)) {
     const row = create('label', {className: 'custom-row'});
     row.append(create('span', {className: 'custom-row-label', textContent: shortcutLabels[key]}));
     const field = create('input', {className: 'custom-key-input', readOnly: true, type: 'text', value});
-    field.setAttribute('aria-label', shortcutLabels[key] + '快捷键');
+    bindUI(field, [shortcutLabels[key][0] + '快捷键', shortcutLabels[key][1] + ' shortcut'], 'aria-label');
     row.append(field);
     secNotes.append(row);
     noteFields[key] = field;
@@ -491,8 +491,8 @@ function mountCustomize(actions, systemHost, onClientsChange) {
   // Section 2: AI Clients & Line-Number Insertion Shortcuts
   const secClients = create('div', {className: 'custom-section'});
   secClients.append(
-    create('div', {className: 'custom-section-title', textContent: 'AI 客户端与行号导入快捷键'}),
-    create('small', {className: 'custom-hint', textContent: '默认按客户端命令附加源码，无需统一快捷键。可录入已有组合键，按退格键恢复自动。'})
+    create('div', {className: 'custom-section-title', textContent: ['AI 客户端与行号导入快捷键', 'AI assistants and source shortcuts']}),
+    create('small', {className: 'custom-hint', textContent: ['默认按客户端命令附加源码，无需统一快捷键。可录入已有组合键，按退格键恢复自动。', 'Auto uses each extension’s command to attach source lines. Enter an existing shortcut or press Backspace to restore Auto.']})
   );
   const clientList = create('div', {className: 'custom-clients'});
   const clientControls = {};
@@ -501,7 +501,7 @@ function mountCustomize(actions, systemHost, onClientsChange) {
     const row = create('div', {className: 'custom-client-row' + (enabled ? ' is-enabled' : '')});
     const checkLabel = create('label', {className: 'custom-client-check'});
     const check = create('input', {type: 'checkbox', checked: enabled});
-    check.setAttribute('aria-label', '启用 ' + client.name);
+    bindUI(check, ['启用 ' + client.name, 'Enable ' + client.name], 'aria-label');
     const icon = createClientIcon(client.id);
     const name = create('span', {className: 'custom-client-name', textContent: client.name});
     checkLabel.append(check, icon, name);
@@ -510,15 +510,16 @@ function mountCustomize(actions, systemHost, onClientsChange) {
       className: 'custom-key-input',
       readOnly: true,
       type: 'text',
-      value: clientConfig.keys[client.id],
-      title: '设置 ' + client.name + ' 选取行号加入对话的快捷键',
+      value: clientConfig.keys[client.id] === client.defaultKey ? '' : clientConfig.keys[client.id],
+      placeholder: ['自动', 'Auto'],
+      title: ['设置 ' + client.name + ' 选取行号加入对话的快捷键', 'Set the shortcut to attach source lines in ' + client.name],
     });
-    field.setAttribute('aria-label', client.name + ' 选取行号快捷键');
+    bindUI(field, [client.name + ' 选取行号快捷键', client.name + ' source shortcut'], 'aria-label');
     field.addEventListener('keydown', e => {
       if (e.key === 'Tab' || e.key === 'Escape' || e.isComposing) return;
       e.preventDefault();
       const combo = keyName(e);
-      if (e.key === 'Backspace' || e.key === 'Delete') field.value = client.defaultKey;
+      if (e.key === 'Backspace' || e.key === 'Delete') field.value = '';
       else if (combo) field.value = combo;
     });
     check.onchange = () => {
@@ -531,8 +532,8 @@ function mountCustomize(actions, systemHost, onClientsChange) {
   secClients.append(clientList);
 
   const foot = create('div', {className: 'paperpdf-menu-footer'});
-  const reset = button('恢复默认', 'paperpdf-button custom-reset-btn');
-  const save = button('保存', 'paperpdf-button custom-save-btn');
+  const reset = button(['恢复默认', 'Reset defaults'], 'paperpdf-button custom-reset-btn');
+  const save = button(['保存', 'Save'], 'paperpdf-button custom-save-btn');
 
   reset.onclick = () => {
     for (const key of Object.keys(noteFields)) noteFields[key].value = shortcutDefaults[key];
@@ -540,14 +541,14 @@ function mountCustomize(actions, systemHost, onClientsChange) {
       const ctrl = clientControls[client.id];
       ctrl.check.checked = clientConfig.defaults.has(client.id);
       ctrl.row.classList.toggle('is-enabled', ctrl.check.checked);
-      ctrl.field.value = client.defaultKey;
+      ctrl.field.value = '';
     }
   };
 
   save.onclick = async () => {
     const selectedIds = AI_CLIENTS.filter(c => clientControls[c.id].check.checked).map(c => c.id);
     if (!selectedIds.length && clientConfig.defaults.size) {
-      actions.say('请至少勾选一个 AI 客户端。');
+      actions.say(tr('请至少勾选一个 AI 客户端。', 'Select at least one AI assistant.'));
       return;
     }
     save.disabled = true;
@@ -566,7 +567,7 @@ function mountCustomize(actions, systemHost, onClientsChange) {
       }
       onClientsChange();
       menu.hidePopover();
-      actions.say('自定义配置已保存。');
+      actions.say(tr('自定义配置已保存。', 'Shortcuts and AI assistants saved.'));
     } catch (error) {
       actions.say(error.message);
     } finally {
@@ -579,7 +580,7 @@ function mountCustomize(actions, systemHost, onClientsChange) {
 
   const settingsBtn = document.querySelector('#settings-menu-button');
   if (systemHost && settingsBtn && systemHost.contains(settingsBtn)) {
-    systemHost.insertBefore(customButton, settingsBtn);
+    systemHost.insertBefore(customButton, document.querySelector('#language-toggle') || settingsBtn);
   } else {
     systemHost?.append(customButton);
   }
@@ -594,7 +595,7 @@ function mountCustomize(actions, systemHost, onClientsChange) {
       const on = clientConfig.enabled.has(client.id);
       ctrl.check.checked = on;
       ctrl.row.classList.toggle('is-enabled', on);
-      ctrl.field.value = clientConfig.keys[client.id];
+      ctrl.field.value = clientConfig.keys[client.id] === client.defaultKey ? '' : clientConfig.keys[client.id];
     }
   });
 
@@ -663,21 +664,21 @@ function mountPdfFind(actions, viewHost) {
   const preview = document.querySelector('#preview');
   const toggle = iconButton(
     [{tag: 'circle', attrs: {cx: '11', cy: '11', r: '7'}}, 'm20 20-3.5-3.5'],
-    '查找 PDF 全文 (Ctrl+F)',
+    ['查找 PDF 全文 (Ctrl+F)', 'Find in PDF (Ctrl+F)'],
     'toolbar-find-btn'
   );
   const bar = create('div', {id: 'texpin-pdf-find', hidden: true});
   bar.setAttribute('role', 'search');
-  bar.setAttribute('aria-label', 'PDF 全文查找');
+  bindUI(bar, ['PDF 全文查找', 'Find in PDF'], 'aria-label');
   toggle.setAttribute('aria-controls', bar.id);
   toggle.setAttribute('aria-expanded', 'false');
-  const input = create('input', {type: 'text', placeholder: '查找 PDF 全文…', autocomplete: 'off', spellcheck: false});
-  input.setAttribute('aria-label', '查找 PDF 全文');
+  const input = create('input', {type: 'text', placeholder: ['查找 PDF 全文…', 'Find in PDF…'], autocomplete: 'off', spellcheck: false});
+  bindUI(input, ['查找 PDF 全文', 'Find in PDF'], 'aria-label');
   const count = create('output');
   count.setAttribute('aria-live', 'polite');
-  const previous = iconButton(['m18 15-6-6-6 6'], '上一处 (Shift+Enter)');
-  const next = iconButton(['m6 9 6 6 6-6'], '下一处 (Enter)');
-  const close = iconButton(['M18 6 6 18', 'M6 6l12 12'], '关闭查找 (Esc)');
+  const previous = iconButton(['m18 15-6-6-6 6'], ['上一处 (Shift+Enter)', 'Previous match (Shift+Enter)']);
+  const next = iconButton(['m6 9 6 6 6-6'], ['下一处 (Enter)', 'Next match (Enter)']);
+  const close = iconButton(['M18 6 6 18', 'M6 6l12 12'], ['关闭查找 (Esc)', 'Close search (Esc)']);
   bar.append(input, count, previous, next, close);
   preview.parentElement.append(bar);
   viewHost.append(toggle);
@@ -690,7 +691,7 @@ function mountPdfFind(actions, viewHost) {
     submitted = query;
     previous.disabled = next.disabled = !query;
     if (!query) {
-      count.textContent = '';
+      bindUI(count, '');
       events.dispatch('findbarclose', {source: bar});
       return;
     }
@@ -707,21 +708,21 @@ function mountPdfFind(actions, viewHost) {
   }
   function hide() {
     bar.hidden = true; toggle.setAttribute('aria-expanded', 'false');
-    submitted = ''; count.textContent = '';
+    submitted = ''; bindUI(count, '');
     events.dispatch('findbarclose', {source: bar});
     preview.focus({preventScroll: true});
   }
-  const showCount = ({current, total}) => { if (total) count.textContent = current + ' / ' + total; };
+  const showCount = ({current, total}) => { if (total) bindUI(count, current + ' / ' + total); };
   events.on('updatefindcontrolstate', ({state, rawQuery, matchesCount}) => {
     if (bar.hidden || !submitted || rawQuery !== submitted) return;
-    if (state === states.PENDING) count.textContent = '查找中…';
-    else if (state === states.NOT_FOUND) count.textContent = '无匹配';
+    if (state === states.PENDING) bindUI(count, ['查找中…', 'Searching…']);
+    else if (state === states.NOT_FOUND) bindUI(count, ['无匹配', 'No matches']);
     else showCount(matchesCount);
   });
   events.on('updatefindmatchescount', ({matchesCount}) => {
     if (!bar.hidden && submitted) showCount(matchesCount);
   });
-  events.on('pagesdestroy', () => { submitted = ''; count.textContent = ''; });
+  events.on('pagesdestroy', () => { submitted = ''; bindUI(count, ''); });
   events.on('pagesinit', () => { if (!bar.hidden) search(); });
   input.oninput = e => { if (!e.isComposing) search(); };
   input.oncompositionend = () => search();
@@ -754,17 +755,17 @@ export function mountReviewUi(actions) {
   mountPdfFind(actions, viewHost);
 
   const notes = create('aside', {id: 'paperpdf-notes', hidden: true});
-  notes.setAttribute('aria-label', 'PDF 批注');
+  bindUI(notes, ['PDF 批注', 'PDF notes'], 'aria-label');
   const sidebarHeader = create('header', {className: 'paperpdf-notes-heading'});
-  const heading = create('strong', {textContent: '全部批注'});
-  const close = iconButton(['M18 6 6 18', 'M6 6l12 12'], '关闭批注栏');
+  const heading = create('strong', {textContent: ['全部批注', 'All notes']});
+  const close = iconButton(['M18 6 6 18', 'M6 6l12 12'], ['关闭批注栏', 'Close notes']);
   sidebarHeader.append(heading, close);
   const list = create('div', {className: 'paperpdf-notes-list'});
-  const empty = create('p', {className: 'paperpdf-notes-empty', textContent: '选中文字后点「提问 / 批注」、右键或使用自定义快捷键；PDF 模式下也可按 Enter。'});
+  const empty = create('p', {className: 'paperpdf-notes-empty', textContent: ['选中文字后点「提问 / 批注」、右键或使用自定义快捷键；PDF 模式下也可按 Enter。', 'Select text and click Ask / Note, right-click, or use your shortcut. In PDF view you can also press Enter.']});
   notes.append(sidebarHeader, empty, list);
 
   const divider = create('div', {id: 'paperpdf-notes-divider', hidden: true, tabIndex: 0});
-  divider.setAttribute('role', 'separator'); divider.setAttribute('aria-label', '调整批注栏宽度');
+  divider.setAttribute('role', 'separator'); bindUI(divider, ['调整批注栏宽度', 'Resize the notes pane'], 'aria-label');
   divider.setAttribute('aria-orientation', 'vertical');
   app.insertBefore(notes, pdf); app.insertBefore(divider, pdf);
 
@@ -811,11 +812,11 @@ export function mountReviewUi(actions) {
   fontSettings.htmlFor = 'texpin-note-scale';
   const fontSelect = create('select', {id: 'texpin-note-scale'});
   const applyScale = scale => notes.style.setProperty('--texpin-note-scale', scale);
-  fontSettings.append(create('span', {textContent: '批注内容字号倍率'}), fontSelect);
-  for (const scale of scales) fontSelect.add(create('option', {value: scale, textContent: scale === '1' ? '1（默认）' : scale}));
+  fontSettings.append(create('span', {textContent: ['批注内容字号倍率', 'Note text size']}), fontSelect);
+  for (const scale of scales) fontSelect.add(create('option', {value: scale, textContent: scale === '1' ? ['1（默认）', '1 (default)'] : scale}));
   const initial = actions.getOption('note-scale');
   fontSelect.value = scales.includes(initial) ? initial : '1'; applyScale(fontSelect.value);
-  fontSelect.title = '1 是默认字号，倍率不改变「全部批注」标题';
+  bindUI(fontSelect, ['1 是默认字号，倍率不改变「全部批注」标题', '1 is the default size. This setting affects note text only.'], 'title');
   fontSelect.onchange = () => {
     applyScale(fontSelect.value);
     void actions.saveOption('note-scale', fontSelect.value).catch(error => actions.say(error.message));
@@ -828,10 +829,11 @@ export function mountReviewUi(actions) {
   function render() {
     const rows = actions.rows(), seen = new Set();
     const valid = rows.filter(r => !r.stale).length;
-    toggleLabel.textContent = rows.length ? '批注 · ' + rows.length : '批注';
+    const count = rows.length ? ' · ' + rows.length : '';
+    bindUI(toggleLabel, ['批注' + count, 'Notes' + count]);
     toggle.hidden = false;
     attach.hidden = valid === 0;
-    heading.textContent = rows.length ? '全部批注 · ' + rows.length : '全部批注';
+    bindUI(heading, ['全部批注' + count, 'All notes' + count]);
     empty.hidden = !!rows.length;
     for (const row of rows) {
       const key = (row.stale ? 'stale:' : 'live:') + row.id + ':' + row.path;
@@ -843,18 +845,18 @@ export function mountReviewUi(actions) {
         const header = create('div', {className: 'paperpdf-note-header'});
         const jump = button('', 'paperpdf-note-jump');
         const actionsBar = create('div', {className: 'paperpdf-note-actions'});
-        const ask = button('返回提问', 'paperpdf-note-ask');
-        const remove = button('删除', 'paperpdf-note-remove');
+        const ask = button(['返回提问', 'Ask AI'], 'paperpdf-note-ask');
+        const remove = button(['删除', 'Delete'], 'paperpdf-note-remove');
         const quote = create('blockquote');
         const area = create('textarea', {className: 'paperpdf-note-body', rows: 3, spellcheck: false});
         actionsBar.append(ask, remove);
         header.append(jump, actionsBar);
         node.append(header, quote, area); list.append(node);
         card = {node, area, jump, ask, quote, row}; cards.set(key, card);
-        ask.title = '发送到 AI 对话框提问（已提问后自动从批注栏删除）';
+        bindUI(ask, ['发送到 AI 对话框提问（已提问后自动从批注栏删除）', 'Send this note to an AI chat and remove it from the list on success'], 'title');
         ask.setAttribute('aria-controls', 'paperpdf-note-ask-targets');
         ask.setAttribute('aria-expanded', 'false');
-        area.setAttribute('aria-label', '批注 ' + row.id);
+        bindUI(area, ['批注 ' + row.id, 'Note ' + row.id], 'aria-label');
         const syncArea = () => { if (area.value.trim()) actions.update(card.row, area.value); };
         area.oninput = syncArea;
         area.onchange = syncArea;
@@ -864,12 +866,15 @@ export function mountReviewUi(actions) {
         };
         jump.onclick = () => actions.locate(card.row);
         ask.onclick = () => openNoteAsk(card);
-        remove.onclick = () => { if (confirm('删除这条批注？')) actions.remove(card.row); };
+        remove.onclick = () => { if (confirm(tr('删除这条批注？', 'Delete this note?'))) actions.remove(card.row); };
       }
       card.row = row;
-      card.jump.textContent = '#' + row.id + ' · ' + (row.fileName || row.path.split(/[\\/]/).at(-1)) +
-        (row.stale ? ' · 待重新定位' : row.line ? ' · 第 ' + row.line + ' 行' : '') + (row.pdf?.draftAnchor ? ' · 未推送修订' : '');
-      card.jump.title = '在 PDF 中定位';
+      const location = '#' + row.id + ' · ' + (row.fileName || row.path.split(/[\\/]/).at(-1));
+      bindUI(card.jump, [
+        location + (row.stale ? ' · 待重新定位' : row.line ? ' · 第 ' + row.line + ' 行' : '') + (row.pdf?.draftAnchor ? ' · 未推送修订' : ''),
+        location + (row.stale ? ' · Needs a new anchor' : row.line ? ' · Line ' + row.line : '') + (row.pdf?.draftAnchor ? ' · Pending edits' : '')
+      ]);
+      bindUI(card.jump, ['在 PDF 中定位', 'Show in PDF'], 'title');
       card.jump.disabled = row.stale;
       const label = row.pdf?.selectionText || row.original;
       if (card.quote.textContent !== label) card.quote.textContent = label;
@@ -890,7 +895,7 @@ export function mountReviewUi(actions) {
     noteAskMenu?.rebuild();
     refreshDirect();
     const names = custom.getEnabledClients().map(c => c.name).join(' / ');
-    attach.title = names ? '附到对话（' + names + '）' : '请先在「自定义」中勾选 AI 客户端';
+    bindUI(attach, names ? ['附到对话（' + names + '）', 'Attach to chat (' + names + ')'] : ['请先在「自定义」中勾选 AI 客户端', 'Choose an AI assistant under Customize first'], 'title');
   };
   const custom = mountCustomize(actions, systemHost, syncClients);
 
@@ -901,7 +906,7 @@ export function mountReviewUi(actions) {
     if (card.area.value.trim()) actions.update(card.row, card.area.value);
     card.ask.setAttribute('aria-busy', 'true');
     card.ask.disabled = true;
-    card.ask.textContent = '提问中…';
+    bindUI(card.ask, ['提问中…', 'Sending…']);
     try {
       await actions.ask(card.row, target, shortcut);
     } catch (error) {
@@ -911,7 +916,7 @@ export function mountReviewUi(actions) {
       if (card.ask.isConnected) {
         card.ask.removeAttribute('aria-busy');
         card.ask.disabled = false;
-        card.ask.textContent = '返回提问';
+        bindUI(card.ask, ['返回提问', 'Ask AI'], 'textContent');
       }
     }
   });
@@ -932,7 +937,7 @@ export function mountReviewUi(actions) {
     for (const c of cards.values()) c.ask.setAttribute('aria-expanded', String(c === card));
   };
 
-  attachLabel.textContent = '附到对话框';
+  bindUI(attachLabel, ['附到对话框', 'Attach to chat'], 'textContent');
   attachMenu = providerMenu(attach, 'paperpdf-chat-targets', document.body, custom.getEnabledClients, actions.attach);
   refreshDirect = mountDirectSend(actions, custom.getEnabledClients);
   syncClients();

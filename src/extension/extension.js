@@ -1,6 +1,7 @@
 'use strict';
 
 const vscode = require('vscode');
+const tr = (zh, en) => /^zh\b/i.test(vscode.env.language) ? zh : en;
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
@@ -11,7 +12,7 @@ const {makeIdeBridge, installedClients} = require('./ide-bridge');
 
 const id = 'texpin.latex-pdf-workbench';
 const prefix = '/__paperpdf/';
-const bridgeProtocol = 34;
+const bridgeProtocol = 36;
 const exec = promisify(execFile);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const exists = async p => fs.access(p).then(() => true, () => false);
@@ -23,14 +24,14 @@ async function getJSON(file) {
 }
 
 async function api(session, name, body, timeout = 3000) {
-    if (!loopback(session.url)) throw new Error('无效的本地预览地址。');
+    if (!loopback(session.url)) throw new Error(tr('无效的本地预览地址。', 'Invalid local preview address.'));
     const origin = session.url.slice(0, -1);
     const response = await fetch(origin + prefix + name, {
         ...(body ? {method:'POST', headers:{'Content-Type':'application/json', Origin:origin}, body:JSON.stringify(body)} : {}),
         signal: AbortSignal.timeout(timeout),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || '本地预览请求失败。');
+    if (!response.ok) throw new Error(result.error || tr('本地预览请求失败。', 'The local preview request failed.'));
     return result;
 }
 
@@ -52,11 +53,11 @@ async function resolvePython(config) {
             if (path.isAbsolute(actual) && await exists(actual)) return actual;
         } catch {}
     }
-    throw new Error('找不到 Python 3.10 或更新版本。请设置 latexPdfWorkbench.pythonPath。');
+    throw new Error(tr('找不到 Python 3.10 或更新版本。请设置 latexPdfWorkbench.pythonPath。', 'Python 3.10 or later was not found. Set latexPdfWorkbench.pythonPath in Settings.'));
 }
 
 async function sourceFrom(uri) {
-    if (uri && uri.scheme !== 'file') throw new Error('目前支持本机 Windows 文件。');
+    if (uri && uri.scheme !== 'file') throw new Error(tr('目前支持本机 Windows 文件。', 'Open a local file on Windows.'));
     const current = uri || vscode.window.activeTextEditor?.document.uri;
     if (current?.scheme === 'file') {
         const file = current.fsPath;
@@ -94,8 +95,8 @@ async function sourceFrom(uri) {
     }
     const initial = current?.scheme === 'file' ? vscode.Uri.file(path.dirname(current.fsPath)) : vscode.workspace.workspaceFolders?.[0]?.uri;
     const picked = await vscode.window.showOpenDialog({
-        title: current?.fsPath && /\.pdf$/i.test(current.fsPath) ? '为 PDF 选择对应的 LaTeX 主文件' : '选择论文主文件',
-        defaultUri: initial, filters:{'LaTeX 或 Markdown': ['tex', 'md', 'markdown']},
+        title: current?.fsPath && /\.pdf$/i.test(current.fsPath) ? tr('为 PDF 选择对应的 LaTeX 主文件', 'Choose the main LaTeX file for this PDF') : tr('选择论文主文件', 'Choose the main file'),
+        defaultUri: initial, filters:{[tr('LaTeX 或 Markdown', 'LaTeX or Markdown')]: ['tex', 'md', 'markdown']},
         canSelectFiles:true, canSelectFolders:false, canSelectMany:false,
     });
     return picked?.[0]?.scheme === 'file' ? fs.realpath(picked[0].fsPath) : null;
@@ -137,7 +138,7 @@ async function sourceForPdf(pdf) {
 }
 
 async function openSumatra(pdf, uri) {
-    if(!await exists(pdf))throw new Error('找不到编译好的 PDF，请先生成工程的普通 PDF。');
+    if(!await exists(pdf))throw new Error(tr('找不到编译好的 PDF，请先生成工程的普通 PDF。', 'No compiled PDF found. Build the project PDF first.'));
     const cfg=vscode.workspace.getConfiguration('latexPdfWorkbench',uri);
     const latex=vscode.workspace.getConfiguration('latex-workshop',uri);
     const original=latex.get('view.pdf.external.viewer.command');
@@ -155,7 +156,7 @@ async function openSumatra(pdf, uri) {
 }
 
 async function openCompiledPdf(file) {
-    if (!/\.tex$/i.test(file)) throw new Error('只能打开 LaTeX 工程编译的 PDF。');
+    if (!/\.tex$/i.test(file)) throw new Error(tr('只能打开 LaTeX 工程编译的 PDF。', 'Choose a PDF compiled from a LaTeX project.'));
     const configured=compiledPdf(file), src=path.parse(file);
     const fallback=path.join(src.dir,'build',src.name+'.pdf');
     await openSumatra(!await exists(configured)&&await exists(fallback)?fallback:configured,vscode.Uri.file(file));
@@ -168,7 +169,7 @@ async function useInternal(session) {
         await vscode.commands.executeCommand('workbench.action.browser.open', url);
         return;
     }
-    throw new Error('这套 VS Code 没有提供集成浏览器，无法打开论文 PDF。');
+    throw new Error(tr('这套 VS Code 没有提供集成浏览器，无法打开论文 PDF。', 'TeXPin needs the integrated browser, which is unavailable in this version of VS Code.'));
 }
 
 function activate(context) {
@@ -204,7 +205,7 @@ function activate(context) {
             try { await fs.mkdir(lock); break; } catch (e) { if (e.code !== 'EEXIST') throw e; }
             const info = await fs.stat(lock).catch(() => null);
             if (info && Date.now() - info.mtimeMs > 45000) await fs.rmdir(lock).catch(() => {});
-            if (Date.now() > deadline) throw new Error('另一窗口正在启动同一篇论文，请稍后重试。');
+            if (Date.now() > deadline) throw new Error(tr('另一窗口正在启动同一篇论文，请稍后重试。', 'Another window is opening this paper. Try again shortly.'));
             await delay(225);
         }
         try {
@@ -252,7 +253,7 @@ function activate(context) {
             if (child.exitCode === null) child.kill();
             const detail = (await fs.readFile(logPath, 'utf8').catch(() => '')).trim().split(/\r?\n/).slice(-4).join('\n');
             if (detail) output.appendLine(detail);
-            throw new Error('启动本地 LaTeX 工作台失败。' + (detail ? ' ' + detail.split('\n').at(-1) : broken ? ' ' + broken.message : ''));
+            throw new Error(tr('启动本地 LaTeX 工作台失败。', 'Could not start the local TeXPin server.') + (detail ? ' ' + detail.split('\n').at(-1) : broken ? ' ' + broken.message : ''));
         } finally { await fs.rmdir(lock).catch(() => {}); }
     }
 
@@ -266,17 +267,17 @@ function activate(context) {
 
     async function command(uri) {
         try {
-            if (process.platform !== 'win32' || process.arch !== 'x64' || vscode.env.remoteName) throw new Error('这一版只支持本机 Windows x64 VS Code。');
-            if (!vscode.workspace.isTrusted) throw new Error('请在受信任的本机工作区打开论文。');
+            if (process.platform !== 'win32' || process.arch !== 'x64' || vscode.env.remoteName) throw new Error(tr('这一版只支持本机 Windows x64 VS Code。', 'This version requires VS Code running locally on Windows x64.'));
+            if (!vscode.workspace.isTrusted) throw new Error(tr('请在受信任的本机工作区打开论文。', 'Open the paper in a trusted local workspace.'));
             const file = await sourceFrom(uri);
             if (!file) return;
             const column=vscode.window.activeTextEditor?.viewColumn;
             const unsaved=vscode.workspace.textDocuments.find(d=>d.uri.scheme==='file'&&d.isDirty
                 && (path.normalize(d.uri.fsPath).toLowerCase()===file.toLowerCase()
                     || d===vscode.window.activeTextEditor?.document&&/\.(tex|md|markdown)$/i.test(d.uri.fsPath)));
-            if(unsaved)void vscode.window.showWarningMessage('PDF 使用已保存的源码。需要预览当前更改时，请先在 VS Code 保存。');
+            if(unsaved)void vscode.window.showWarningMessage(tr('PDF 使用已保存的源码。需要预览当前更改时，请先在 VS Code 保存。', 'The PDF uses the saved source. Save your changes in VS Code to preview them.'));
             const started = await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,
-                title:'正在打开 TeXPin'}, () => session(file));
+                title:tr('正在打开 TeXPin', 'Opening TeXPin')}, () => session(file));
             if(!started)return;
             ide.watch(started,column,true);
             await useInternal(started);
@@ -294,10 +295,10 @@ function activate(context) {
         const source=exactPdf?await sourceForPdf(exactPdf):null;
         if(pdf&&!source&&!vscode.workspace.getWorkspaceFolder(vscode.Uri.file(pdf)))return;
         const mode=await vscode.window.showQuickPick([
-            {label:'SumatraPDF',description:'独立阅读器，保留原有反向搜索',kindValue:'sumatra'},
-            {label:'TeXPin',description:'在 VS Code 中预览、编辑和批注',kindValue:'texpin'},
-            {label:'同时打开',description:'在 VS Code 中打开 TeXPin，同时用 SumatraPDF 查看普通 PDF',kindValue:'both'},
-        ],{placeHolder:'选择打开论文 PDF 的方式'});
+            {label:'SumatraPDF',description:tr('独立阅读器，保留原有反向搜索', 'Use the standalone viewer with your current inverse search settings'),kindValue:'sumatra'},
+            {label:'TeXPin',description:tr('在 VS Code 中预览、编辑和批注', 'Preview, edit and annotate in VS Code'),kindValue:'texpin'},
+            {label:tr('同时打开', 'Open both'),description:tr('在 VS Code 中打开 TeXPin，同时用 SumatraPDF 查看普通 PDF', 'Open TeXPin in VS Code and the compiled PDF in SumatraPDF'),kindValue:'both'},
+        ],{placeHolder:tr('选择打开论文 PDF 的方式', 'Choose how to view your paper')});
         if(!mode)return;
         if(mode.kindValue==='sumatra'&&exactPdf)return openSumatra(exactPdf,source||vscode.Uri.file(exactPdf));
         const file=source?.fsPath||await sourceFrom(exactPdf?vscode.Uri.file(exactPdf):chosen);
@@ -313,17 +314,17 @@ function activate(context) {
     async function syncFromEditor() {
         try {
             if (process.platform !== 'win32' || process.arch !== 'x64' || vscode.env.remoteName) {
-                throw new Error('这一版只支持本机 Windows x64 VS Code。');
+                throw new Error(tr('这一版只支持本机 Windows x64 VS Code。', 'This version requires VS Code running locally on Windows x64.'));
             }
             if (!vscode.workspace.isTrusted) {
-                throw new Error('请在受信任的本机工作区打开论文。');
+                throw new Error(tr('请在受信任的本机工作区打开论文。', 'Open the paper in a trusted local workspace.'));
             }
             const isSourceDoc = doc => doc?.uri?.scheme === 'file' && /\.(tex|md|markdown)$/i.test(doc.uri.fsPath);
             const editor = isSourceDoc(vscode.window.activeTextEditor?.document)
                 ? vscode.window.activeTextEditor
                 : vscode.window.visibleTextEditors.find(e => isSourceDoc(e.document));
             if (!editor) {
-                throw new Error('请先将光标放在 .tex 或 Markdown 源码编辑器中。');
+                throw new Error(tr('请先将光标放在 .tex 或 Markdown 源码编辑器中。', 'Place the cursor in a .tex or Markdown editor first.'));
             }
             const targetFile = await fs.realpath(editor.document.uri.fsPath).catch(() => editor.document.uri.fsPath);
             const line = editor.selection.active.line + 1;
@@ -336,7 +337,7 @@ function activate(context) {
             const alreadyRunning = Boolean(started);
             if (!started) {
                 started = await vscode.window.withProgress(
-                    {location: vscode.ProgressLocation.Notification, title: '正在打开 TeXPin 并定位源码行'},
+                    {location: vscode.ProgressLocation.Notification, title: tr('正在打开 TeXPin 并定位源码行', 'Opening TeXPin at the current source line')},
                     () => session(mainFile),
                 );
                 if (!started) return;

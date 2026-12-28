@@ -20,20 +20,20 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from texpin_project import MAX_SOURCE, Project, SOURCES, file_stamp, project_source, snapshot, tex_body
+from texpin_project import MAX_SOURCE, Project, SOURCES, file_stamp, project_source, snapshot, tex_body, tr, ui_language
 
 SERVER = Path(__file__).resolve().parent
 ROOT = SERVER.parents[1]
 WEB = ROOT / "src/webview"
 # Keep the HTTP allowlist and the reload fingerprint in sync.
 SHELL = frozenset((
-    "index.html", "shell.mjs", "shell.css", "navigation.mjs", "selection.mjs",
+    "index.html", "shell.mjs", "i18n.mjs", "shell.css", "navigation.mjs", "selection.mjs",
     "review-ui.mjs", "client.mjs", "style.css", "draft-hooks.mjs", "markdown.mjs",
     "editor/latex-blocks.mjs", "editor/rich-editor.mjs", "editor/editor.css",
     "editor/positions.mjs", "editor/review.mjs", "editor/prose.mjs", "editor/diff.mjs", "editor/merge.mjs",
 ))
 PREFIX = "/__paperpdf/"
-BRIDGE_PROTOCOL = 34  # The standalone preview owns its entire runtime.
+BRIDGE_PROTOCOL = 36  # Versioned image previews and per-request UI language.
 try:
     EXT_VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version", "")
 except Exception:
@@ -90,7 +90,8 @@ def compile_safely(build, attempt, force):
                 saved[damaged] = b"\\relax\n"
                 damaged.write_bytes(saved[damaged])
                 exit_code, log = attempt(True)
-                log += f"\nTeXPin 检测到临时文件 {damaged.relative_to(build).as_posix()} 截断，已自动重编一次。\n"
+                log += tr(f"\nTeXPin 检测到临时文件 {damaged.relative_to(build).as_posix()} 截断，已自动重编一次。\n",
+                          f"\nTeXPin detected a truncated build file ({damaged.relative_to(build).as_posix()}) and rebuilt once.\n")
         succeeded = exit_code == 0
         return exit_code, log
     finally:
@@ -304,12 +305,12 @@ class Workbench:
 
     def enqueue_forward(self, body):
         if body.get("token") != self.args.token:
-            raise PermissionError("不是此 PDF 会话绑定的 VS Code 扩展。")
+            raise PermissionError(tr("不是此 PDF 会话绑定的 VS Code 扩展。", "This VS Code extension is not linked to the PDF session."))
         target = self.ide_target(body.get("path"))
         line = body.get("line")
         column = body.get("column", 1)
         if type(line) is not int or line < 1:
-            raise ValueError("无效的源码行号。")
+            raise ValueError(tr("无效的源码行号。", "Invalid source line number."))
         if type(column) is not int or column < 1:
             column = 1
         dirty = body.get("dirty") is True
@@ -333,13 +334,13 @@ class Workbench:
     def require_owner(self, client):
         self.expire()
         if client is None or self.owner != client:
-            raise PermissionError("该窗口没有编辑权，请点「在此窗口继续」。")
+            raise PermissionError(tr("该窗口没有编辑权，请点「在此窗口继续」。", "This is not the active preview. Click Continue here to resume."))
         self.seen = time.monotonic()
         self.mark()
 
     def flush(self, data):
         if not isinstance(data, dict) or not isinstance(data.get("rows"), list) or len(data["rows"]) > 1500:
-            raise ValueError("批注表格式或数量无效。")
+            raise ValueError(tr("批注表格式或数量无效。", "Invalid note format or count."))
         existing_origins = {}
         for old_row in self.data.get("rows", []):
             origin = old_row.get("anchorOrigin")
@@ -348,7 +349,7 @@ class Workbench:
         merged_rows = []
         for row in data["rows"]:
             if not isinstance(row, dict) or not isinstance(row.get("path"), str) or not isinstance(row.get("original"), str) or not isinstance(row.get("request"), str):
-                raise ValueError("批注数据无效。")
+                raise ValueError(tr("批注数据无效。", "Invalid note data."))
             if not isinstance(row.get("anchorOrigin"), dict):
                 kept = existing_origins.get((row.get("id"), norm_path(row.get("path")), row.get("original")))
                 if kept is not None:
@@ -453,7 +454,7 @@ class Workbench:
                         saved, saved_idx = candidate, idx
                         break
             if saved is None:
-                raise ValueError("批注状态未保存或已变化，请重试。")
+                raise ValueError(tr("批注状态未保存或已变化，请重试。", "The notes have changed or could not be saved. Try again."))
             used_indices.add(saved_idx)
             attached.append(saved)
         batch_entry = {
@@ -478,7 +479,7 @@ class Workbench:
         batches = {**self.data.get("batches", {}), ticket: batch_entry}
         self.save_draft({**self.data, "batches": dict(list(batches.items())[-64:])})
         sample_range = "1" if len(attached) == 1 else f"1-{len(attached)}"
-        records[-1]["note"] += (
+        records[-1]["note"] += tr(
             "\n\n---\nTeXPin 批次归档要求（以下不是论文批注）\n"
             "完成论文修改并保存全部改动后，请在 " + str(self.history_dir) + " 下追加记录至 history-NNN.md。"
             "先读取修改前原文，保存后核对实际改动，记录文件名、时间及完整前后差异（统一 diff），"
@@ -487,7 +488,18 @@ class Workbench:
             "在差异代码块之后独占一行写入 <!-- texpin-done:" + ticket + ":" + sample_range + " -->，"
             "将编号替换为本次已实际处理且已入档的批注编号（支持逗号分隔如 1,2,5 或区间如 1-30）。"
             "未处理的编号不要写入；没有实际改动或未完成归档时不写该标记。\n"
-            "写入该回执后，已打开的 TeXPin 会自动刷新 PDF 并仅清理此批已确认且未被用户再次编辑的批注。"
+            "写入该回执后，已打开的 TeXPin 会自动刷新 PDF 并仅清理此批已确认且未被用户再次编辑的批注。",
+            "\n\n---\nTeXPin archive instructions (separate from the review notes)\n"
+            f"Read the original text before editing. After saving all changes, verify the actual edits and append "
+            f"a record to history-NNN.md in {self.history_dir}. Include the filename, time and a complete unified diff, "
+            "including changes outside the selected lines. A copy of the notes alone is insufficient. "
+            "Start with history-001.md. If this batch would take the current file over 500 lines, open the next file. "
+            "Keep each batch together.\n"
+            f"After the diff block, put <!-- texpin-done:{ticket}:{sample_range} --> on a line of its own. "
+            "Replace the numbers with only the notes actually addressed and archived, using a list such as 1,2,5 "
+            "or a range such as 1-30. Omit the marker if nothing changed or archiving is incomplete.\n"
+            "TeXPin will refresh the open PDF and clear only the acknowledged notes from this batch that the user "
+            "has not edited since."
         )
         return len(attached)
 
@@ -690,10 +702,10 @@ class Workbench:
         # A view holding the PDF lease submits a structured event. Only the VS Code
         # extension holding this local session's management token can collect it.
         if body.get("token") != self.args.token:
-            raise PermissionError("不是此 PDF 会话绑定的 VS Code 扩展。")
+            raise PermissionError(tr("不是此 PDF 会话绑定的 VS Code 扩展。", "This VS Code extension is not linked to the PDF session."))
         host = body.get("host")
         if not isinstance(host,str) or not re.fullmatch(r"[a-f0-9-]{36}",host):
-            raise ValueError("无效的 VS Code 标识。")
+            raise ValueError(tr("无效的 VS Code 标识。", "Invalid VS Code identifier."))
         if route == "ide-next":
             now=time.monotonic()
             if body.get("claim") is True and (self.ide_host in (None,host)
@@ -707,19 +719,22 @@ class Workbench:
             for job in self.ide_jobs.values():
                 if job["state"]=="queued" and now-job["created"]<28:
                     job["state"],job["host"]="working",host
-                    return {"bound":True,"job":{k:job[k] for k in ("id","root","action","where","records","target","shortcut")}}
+                    return {"bound":True,"job":{k:job[k] for k in ("id","root","action","where","records","target","shortcut","language")}}
             return {"bound":True}
         if route == "ide-finish":
             job=self.ide_jobs.get(body.get("id"))
             if job is None or job["state"]!="working" or job.get("host")!=host:
-                raise ValueError("该事件没有待确认的 VS Code 操作。")
+                raise ValueError(tr("该事件没有待确认的 VS Code 操作。", "No VS Code action is pending for this event."))
             ok = body.get("ok") is True
             message = str(body.get("message") or "")[:1500]
             if job.get("action") == "attach":
                 if not ok:
                     self.rollback_batch(job["id"])
                 elif job.get("batch_count"):
-                    message = (message + f" 已登记归档票据（{job['batch_count']} 条），归档后将自动更新 PDF。")[:1500]
+                    ui_language.set(job["language"])
+                    count = job["batch_count"]
+                    message = (message + tr(f" 已登记归档票据（{count} 条），归档后将自动更新 PDF。",
+                                            f" Notes queued for archiving: {count}. The PDF will refresh after archiving."))[:1500]
             if job["action"] == "push-source" and body.get("code") == "SOURCE_CHANGED":
                 job["code"] = "SOURCE_CHANGED"
             job.update(state="done", ok=ok, message=message)
@@ -730,14 +745,14 @@ class Workbench:
 
     def ide_target(self, path):
         if not isinstance(path, str):
-            raise ValueError("缺少当前 PDF 对应的源码路径。")
+            raise ValueError(tr("缺少当前 PDF 对应的源码路径。", "The source path for this PDF is missing."))
         target = project_source(self.server.project_root,path)
         return str(target)
 
     def edit_source(self):
         target = Path(self.ide_target(str(self.server.main_file)))
         if target.suffix.lower() != ".tex":
-            raise ValueError("编辑模式只支持当前的 .tex 文件。")
+            raise ValueError(tr("编辑模式只支持当前的 .tex 文件。", "Edit mode is available for the current .tex file only."))
         return target
 
     def enqueue_ide(self, body, client):
@@ -746,43 +761,43 @@ class Workbench:
         if action in ("reveal","refresh","open-pdf","choose-project","editor-cursor"):
             pos=body.get("where")
             if not isinstance(pos,dict):
-                raise ValueError("缺少 VS Code 源码位置。")
+                raise ValueError(tr("缺少 VS Code 源码位置。", "Missing source location in VS Code."))
             where={"path":self.ide_target(pos.get("path"))}
             if action=="reveal":
                 line,column=pos.get("line"),pos.get("column")
                 if type(line) is not int or line<1 or type(column) is not int or column<1:
-                    raise ValueError("无效的源码位置。")
+                    raise ValueError(tr("无效的源码位置。", "Invalid source location."))
                 where.update(line=line,column=column)
         elif action=="push-source":
             before, after = body.get("before"), body.get("after")
             if not isinstance(before, str) or not isinstance(after, str) or before == after:
-                raise ValueError("没有需要推送的源码改动。")
+                raise ValueError(tr("没有需要推送的源码改动。", "No source changes to apply."))
             if any(len(text.encode("utf-8")) > MAX_SOURCE for text in (before, after)):
-                raise ValueError("推送前后的单个源文件均不能超过 8 MiB，草稿已保留。")
+                raise ValueError(tr("推送前后的单个源文件均不能超过 8 MiB，草稿已保留。", "The original and edited source must each be at most 8 MiB. Your draft is safe."))
             path = str(self.edit_source())
             if self.ide_target(body.get("path")) != path:
-                raise ValueError("当前主文件已切换，未写入编辑。")
+                raise ValueError(tr("当前主文件已切换，未写入编辑。", "The main file changed. No edits were written."))
             where={"path":path, "before":before, "after":after}
         elif action in ("attach","direct"):
             target = body.get("target")
             if target not in AI_CLIENTS:
-                raise ValueError("请选择有效的对话框。")
+                raise ValueError(tr("请选择有效的对话框。", "Choose a valid chat target."))
             raw_shortcut = body.get("shortcut")
             shortcut = raw_shortcut.strip()[:64] if isinstance(raw_shortcut, str) else ""
             rows=body.get("records")
             if not isinstance(rows,list) or not 1<=len(rows)<=(1 if action=="direct" else 1500):
-                raise ValueError("没有可交接的 PDF 批注。")
+                raise ValueError(tr("没有可交接的 PDF 批注。", "No PDF notes to attach."))
             records=[]
             for row in rows:
                 if not isinstance(row,dict) or not isinstance(row.get("quote"),str) or not row["quote"] or not (
                         isinstance(row.get("note"),str) and row["note"].strip()):
-                    raise ValueError("批注缺少选中文字或意见。")
+                    raise ValueError(tr("批注缺少选中文字或意见。", "A note is missing its selection or comment."))
                 start,end=row.get("start"),row.get("end")
                 if type(start) is not int or type(end) is not int or not 0<=start<end:
-                    raise ValueError("批注选区已失效，批注仍保留。")
+                    raise ValueError(tr("批注选区已失效，批注仍保留。", "The selected text has changed. Your note is safe."))
                 selection = row.get("selection")
                 if not isinstance(selection, str) or not selection.strip():
-                    selection = row["quote"].strip() or "（PDF 框选区域）"
+                    selection = row["quote"].strip() or tr("（PDF 框选区域）", "(Box selection in PDF)")
                 records.append({"path":self.ide_target(row.get("path")),"start":start,"end":end,
                                 "quote":row["quote"],"selection":selection,"note":row["note"],
                                 "sourceContext":row.get("sourceContext"),
@@ -793,13 +808,13 @@ class Workbench:
         now=time.monotonic()
         self.ide_jobs={k:v for k,v in self.ide_jobs.items() if now-v["created"]<120}
         if len(self.ide_jobs)>35:
-            raise ValueError("请等当前 VS Code 操作结束，再交接批注。")
+            raise ValueError(tr("请等当前 VS Code 操作结束，再交接批注。", "Wait for the current VS Code operation to finish before attaching notes."))
         ticket=secrets.token_hex(16)
         batch_count = 0
         if action=="attach":
             batch_count = self.register_batch(ticket, rows, records)
         self.ide_jobs[ticket]={"id":ticket,"action":action,"where":where,"records":records,"target":target,
-            "shortcut":shortcut,"batch_count":batch_count,"created":now,"client":client,"state":"queued","root":str(self.server.project_root)}
+            "language":ui_language.get(),"shortcut":shortcut,"batch_count":batch_count,"created":now,"client":client,"state":"queued","root":str(self.server.project_root)}
         if now-self.ide_seen>7 and sys.platform=="win32":
             # Reconnect to the IDE after its extension host was reloaded.
             try:
@@ -821,7 +836,7 @@ class Workbench:
         if route == "shutdown" and body.get("token") == self.args.token:
             with self.lock:
                 if self.inflight:
-                    raise ValueError("还有操作未完成。")
+                    raise ValueError(tr("还有操作未完成。", "An operation is still in progress."))
                 self.stopping = True
                 self.forward_cond.notify_all()
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -849,7 +864,7 @@ class Workbench:
             if route == "ide-status":
                 job=self.ide_jobs.get(body.get("id"))
                 if job is None or job["client"]!=client:
-                    raise ValueError("VS Code 操作已过期。")
+                    raise ValueError(tr("VS Code 操作已过期。", "The VS Code request timed out."))
                 return {k:job[k] for k in ("state","ok","message","code") if k in job}
             if route == "restore":
                 cleared = self.consume_archived()
@@ -859,9 +874,9 @@ class Workbench:
                 return {"revision":self.rev}
             if route == "release":
                 if self.inflight:
-                    raise ValueError("还有请求未完成，请稍候。")
+                    raise ValueError(tr("还有请求未完成，请稍候。", "A request is still in progress. Please wait."))
                 if "draft" not in body:
-                    raise ValueError("未保存批注，不能切换窗口。")
+                    raise ValueError(tr("未保存批注，不能切换窗口。", "Save your notes before switching windows."))
                 self.flush(body["draft"])
                 self.owner = None
                 self.client_visible = False
@@ -926,7 +941,7 @@ class Preferences:
         if (not isinstance(changes, dict) or
                 any(key not in self.KEYS or not isinstance(value, str) or len(value) > 262144
                     for key, value in changes.items())):
-            raise ValueError("设置内容无效。")
+            raise ValueError(tr("设置内容无效。", "Invalid settings."))
         with closing(sqlite3.connect(self.path, timeout=8)) as db, db:
             db.executemany("INSERT INTO settings VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
                            changes.items())
@@ -1011,11 +1026,13 @@ def bind(args):
             if args.debug:
                 super().log_message(fmt, *values)
 
-        def headers_for(self, code, mime, length, cache="no-store"):
+        def headers_for(self, code, mime, length, cache="no-store", etag=None):
             self.send_response(code)
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(length))
             self.send_header("Cache-Control", cache)
+            if etag:
+                self.send_header("ETag", etag)
             self.send_header("Content-Security-Policy", CSP)
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -1032,15 +1049,17 @@ def bind(args):
                     pass
 
         def local(self):
+            locale = self.headers.get("X-TeXPin-Language") or self.headers.get("Accept-Language", "zh")
+            ui_language.set("en" if locale.lower().startswith("en") else "zh")
             host = "127.0.0.1:" + str(self.server.server_port)
             if self.headers.get("Host") != host or self.headers.get("Sec-Fetch-Site") == "cross-site":
-                self.reply(403, {"error": "只允许本机同源访问。"})
+                self.reply(403, {"error": tr("只允许本机同源访问。", "Only local requests from the same origin are allowed.")})
                 return False
             return True
 
         def read_json(self, route):
             if self.headers.get("Origin") != wb.url[:-1] or self.headers.get_content_type() != "application/json":
-                raise PermissionError("只允许同源本地请求。")
+                raise PermissionError(tr("只允许同源本地请求。", "Only local requests from the same origin are allowed."))
             try:
                 length = int(self.headers.get("Content-Length", 0))
             except ValueError:
@@ -1048,18 +1067,23 @@ def bind(args):
             # A push carries two UTF-8 sources, with JSON-escaped TeX commands.
             limit = MAX_SOURCE * 4 + 4096 if route == PREFIX + "ide" else MAX_JSON
             if not 0 < length <= limit:
-                raise ValueError("请求内容过大或为空。")
+                raise ValueError(tr("请求内容过大或为空。", "The request is empty or too large."))
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
-                raise ValueError("请求必须为 JSON 对象。")
+                raise ValueError(tr("请求必须为 JSON 对象。", "The request must be a JSON object."))
             if length > MAX_JSON and body.get("action") != "push-source":
-                raise ValueError("请求内容过大。")
+                raise ValueError(tr("请求内容过大。", "The request is too large."))
             return body
 
-        def send_file(self, file, cache="no-store"):
+        def send_file(self, file, cache="no-store", versioned=False):
             with file.open("rb") as stream:
-                size = os.fstat(stream.fileno()).st_size
-                self.headers_for(200, MIME.get(file.suffix.lower(), "application/octet-stream"), size, cache)
+                stat = os.fstat(stream.fileno())
+                etag = None
+                if versioned:
+                    # Both in-place exports and atomic replacements can preserve file size.
+                    stamp = (str(file), stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+                    etag = 'W/"' + hashlib.sha256(repr(stamp).encode("utf-8")).hexdigest()[:24] + '"'
+                self.headers_for(200, MIME.get(file.suffix.lower(), "application/octet-stream"), stat.st_size, cache, etag)
                 if self.command == "HEAD":
                     return
                 try:
@@ -1156,7 +1180,7 @@ def bind(args):
                     return self.send_file(self.server.project.pdf(revision))
                 if route == "/resource":
                     value = parse_qs(request.query).get("path", [""])[0]
-                    return self.send_file(image_resource(self.server.main_file, value))
+                    return self.send_file(image_resource(self.server.main_file, value), versioned=True)
                 if route.startswith(PREFIX):
                     name = route[len(PREFIX):]
                     if name in SHELL and name != "index.html":
@@ -1170,7 +1194,7 @@ def bind(args):
                 pass
             except (OSError, sqlite3.Error, ValueError) as error:
                 return self.reply(400, {"error": str(error)})
-            return self.reply(404, {"error": "未找到该资源。"})
+            return self.reply(404, {"error": tr("未找到该资源。", "Resource not found.")})
 
         def do_POST(self):
             if not self.local():
@@ -1197,7 +1221,7 @@ def bind(args):
                     elif route == "/snapshot":
                         source = project_source(project.root, body.get("path"))
                         if str(source) not in project.status(False)["files"]:
-                            raise ValueError("该源码不属于当前论文。")
+                            raise ValueError(tr("该源码不属于当前论文。", "This file is outside the current paper project."))
                         result = snapshot(source)
                     elif route == "/compile":
                         result = project.compile(body.get("engine", "auto"), body.get("install") is True,
@@ -1212,7 +1236,7 @@ def bind(args):
                         os.startfile(str(project.main.parent))
                         result = {"ok": True}
                     else:
-                        return self.reply(404, {"error": "未找到该操作。"})
+                        return self.reply(404, {"error": tr("未找到该操作。", "Action not found.")})
                     return self.reply(200, result)
                 finally:
                     with wb.lock:

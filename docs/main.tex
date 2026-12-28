@@ -43,7 +43,7 @@
 \begin{document}
 \begin{frontmatter}
 \title{{\LARGE TeXPin 使用教程}\texorpdfstring{\\[6pt]{\large\color{muted}从 PDF 批注到 AI 辅助修订}}{：从 PDF 批注到 AI 辅助修订}}
-\author{TeXPin 0.9.2}
+\author{TeXPin 0.9.3}
 
 \begin{abstract}
 AI 可以辅助论文写作，甚至根据作者的批注接管整篇论文的修订工作。
@@ -102,6 +102,7 @@ Word 中的 Copilot 能够改写选中的文字\cite{word}，但当一轮审稿�
 本文的主文件是 \texttt{main.tex}。
 按 \texttt{Ctrl+Shift+P} 打开命令面板，运行“TeXPin: 用 TeXPin 打开论文 PDF”。
 也可以右键单击主文件，在“选择 PDF 预览方式”中选择“TeXPin”。
+点击预览顶栏齿轮旁的“中 / EN”可切换中英文，语言偏好自动保存。
 
 \begin{figure}[H]
 \centering
@@ -427,14 +428,14 @@ AI 按要求记录本批改动并写入完成回执后，\textcolor{keyred}{TeXP
 \section{安装与首次使用}
 \label{sec:install}
 \subsection{准备本地环境}
-本文对应 TeXPin 0.9.2，适用于 Windows x64 上的桌面版 VS Code。
+本文对应 TeXPin 0.9.3，适用于 Windows x64 上的桌面版 VS Code。
 请在本机打开工程，使用 VS Code 1.116 或更高的 1.x 版本、Python 3.10 或更高版本，以及带有 SyncTeX 的 \TeX{} 发行版。
 本文采用 XeLaTeX 编译，需要安装 \texttt{ctex} 和 \texttt{elsarticle} 等宏包。
-从零安装时，可将\href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/INSTALL_WITH_AI.md}{\textcolor{keyred}{AI 安装指南}}中的红色指令交给能操作本机的 AI。
+从零安装时，可将\href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/INSTALL_WITH_AI.zh-CN.md}{\textcolor{keyred}{AI 安装指南}}中的红色指令交给能操作本机的 AI。
 
 \subsection{从安装包加载扩展}
-解压 \texttt{TeXPin-0.9.2-Windows-x64.zip}。
-在 VS Code 中按 \texttt{Ctrl+Shift+P}，搜索“从 VSIX 安装”\cite{vsix}，选择解压后的 \texttt{texpin-0.9.2-win32-x64.vsix}。
+解压 \texttt{TeXPin-0.9.3-Windows-x64.zip}。
+在 VS Code 中按 \texttt{Ctrl+Shift+P}，搜索“从 VSIX 安装”\cite{vsix}，选择解压后的 \texttt{texpin-0.9.3-win32-x64.vsix}。
 安装结束后运行 \texttt{Developer: Reload Window}，重新加载当前窗口。
 
 \subsection{打开本文并检查功能}
@@ -465,7 +466,7 @@ Overleaf. \href{https://docs.overleaf.com/collaborating/commenting}{Commenting}.
 \bibitem{workshop}
 James Yu et al. \href{https://github.com/James-Yu/LaTeX-Workshop/wiki/View}{Viewing \& SyncTeX}. LaTeX Workshop Wiki.
 \bibitem{texpin}
-TeXPin. \href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/USAGE.md}{使用与论文修改历史}. VS Code 扩展 0.9.2.
+TeXPin. \href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/USAGE.zh-CN.md}{使用与论文修改历史}. VS Code 扩展 0.9.3.
 \bibitem{elsarticle}
 Elsevier. \href{https://ctan.org/pkg/elsarticle}{elsarticle: Class for articles for submission to Elsevier journals}. CTAN.
 \bibitem{codex}

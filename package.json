@@ -1,9 +1,9 @@
 {
   "name": "latex-pdf-workbench",
   "displayName": "TeXPin",
-  "description": "Preview, edit and annotate a LaTeX project in VS Code.",
+  "description": "%description%",
   "publisher": "texpin",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "license": "UNLICENSED",
   "repository": { "type": "git", "url": "https://github.com/Yyifanbuilds/TeXPin.git" },
   "engines": { "vscode": "^1.116.0" },
@@ -14,9 +14,9 @@
   "capabilities": { "untrustedWorkspaces": { "supported": false }, "virtualWorkspaces": false },
   "contributes": {
     "commands": [
-      { "command": "latexPdfWorkbench.chooseViewer", "category": "TeXPin", "title": "选择 PDF 预览方式" },
-      { "command": "latexPdfWorkbench.openInEditor", "category": "TeXPin", "title": "用 TeXPin 打开论文 PDF" },
-      { "command": "latexPdfWorkbench.syncFromEditor", "category": "TeXPin", "title": "定位当前源码行到预览" }
+      { "command": "latexPdfWorkbench.chooseViewer", "category": "TeXPin", "title": "%chooseViewer%" },
+      { "command": "latexPdfWorkbench.openInEditor", "category": "TeXPin", "title": "%openInEditor%" },
+      { "command": "latexPdfWorkbench.syncFromEditor", "category": "TeXPin", "title": "%syncFromEditor%" }
     ],
     "keybindings": [
       { "command": "latexPdfWorkbench.chooseViewer", "key": "ctrl+alt+v", "when": "texpinWithoutWorkshop && editorTextFocus && resourceExtname == .tex && isWorkspaceTrusted" }
@@ -30,9 +30,9 @@
     "configuration": {
       "title": "TeXPin",
       "properties": {
-        "latexPdfWorkbench.pythonPath": { "type": "string", "default": "", "scope": "machine", "description": "Python 3.10+ 可执行文件的绝对路径。留空自动查找。" },
-        "latexPdfWorkbench.sumatraCommand": { "type": "string", "default": "", "scope": "window", "description": "SumatraPDF 的原有执行文件。留空时沿用 LaTeX Workshop 的 Sumatra 设置。" },
-        "latexPdfWorkbench.sumatraArgs": { "type": "array", "items":{"type":"string"}, "default": [], "scope": "window", "description": "SumatraPDF 的原有参数。%PDF% 替换成实际输出的 PDF。" }
+        "latexPdfWorkbench.pythonPath": { "type": "string", "default": "", "scope": "machine", "description": "%pythonPath%" },
+        "latexPdfWorkbench.sumatraCommand": { "type": "string", "default": "", "scope": "window", "description": "%sumatraCommand%" },
+        "latexPdfWorkbench.sumatraArgs": { "type": "array", "items":{"type":"string"}, "default": [], "scope": "window", "description": "%sumatraArgs%" }
       }
     }
   }

@@ -1,4 +1,5 @@
 
+import {tr, bindUI, initLabels, setUILanguage} from './i18n.mjs';
 import * as pdfjs from '/vendor/pdfjs/build/pdf.mjs';
 import {EventBus,PDFViewer,PDFLinkService,PDFFindController,FindState} from '/vendor/pdfjs/web/pdf_viewer.mjs';
 import {startPaperWorkbench,paperOptions} from './client.mjs';
@@ -42,7 +43,7 @@ const stateText={
 };
 const localeKeys=['project','reload','download','entry','choose','cancel','apply','language','system','editorMode','defaultMode','sourceFont','forward','paper','original','green','gray','outlineStyle','wheel','timeline','palette','light','dark','saveSettings','compiling','autoSave','autoCompile','engine','engineAuto','miKTeX','pdfPreview','install','panHelp','note'];
 const localeValues={
-  en:['Project settings','Reload file','Download PDF','Main file','Choose file','Cancel','Apply','Language','System','Editor mode','Normal editing','Source font size','Source-to-PDF shortcut','PDF background','White (original)','Pale green','Dark grey','Outline style','Wheel','Chapter timeline','Theme','Light','Dark','Save settings','Compiling…','Auto-save','Auto-compile','Compiler','Automatic','Allow MiKTeX to install missing packages','PDF preview','Install missing packages and recompile','Space to pan · Alt + Space to zoom','Add note'],
+  en:['Project settings','Reload file','Download PDF','Main file','Choose file','Cancel','Apply','Language','System','Editor mode','Standard','Source font size','Go to PDF shortcut','PDF background','White (original)','Pale green','Dark grey','Outline style','Wheel','Timeline','Theme','Light','Dark','Save settings','Compiling…','Auto-save','Auto-compile','Compiler','Automatic','Allow MiKTeX to install missing packages','PDF preview','Install missing packages and recompile','Space to pan · Alt + Space to zoom','Ask or annotate'],
   tw:['專案設定','重新讀取檔案','下載 PDF','論文主檔案','選擇檔案','取消','套用','語言','跟隨系統','編輯模式','一般編輯','原始碼字級','原始碼定位 PDF 快捷鍵','PDF 背景','白色（原始）','淺綠色','深灰色','章節目錄樣式','輪盤','章節時間線','配色','淺色','深色','儲存設定','正在編譯…','自動儲存','自動編譯','編譯引擎','自動辨識','允許 MiKTeX 自動安裝缺少的套件','PDF 預覽','安裝套件並重新編譯','空白鍵拖動 · Alt + 空白鍵縮放','新增批註'],
   ja:['プロジェクト設定','ファイルを再読み込み','PDF をダウンロード','メインファイル','ファイルを選択','キャンセル','適用','言語','システム設定','編集モード','標準編集','ソースの文字サイズ','PDF 位置のショートカット','PDF の背景','白（元の PDF）','薄い緑','濃い灰色','目次のスタイル','ホイール','章のタイムライン','テーマ','ライト','ダーク','設定を保存','コンパイル中…','自動保存','自動コンパイル','コンパイラ','自動認識','MiKTeX の自動インストールを許可','PDF プレビュー','インストールして再コンパイル','Space で移動 · Alt + Space で拡大縮小','注釈を追加'],
   fr:['Paramètres du projet','Recharger le fichier','Télécharger le PDF','Fichier principal','Choisir un fichier','Annuler','Appliquer','Langue','Système','Mode d’édition','Édition normale','Taille du texte source','Raccourci source vers PDF','Fond du PDF','Blanc (original)','Vert pâle','Gris foncé','Style du sommaire','Roue','Chronologie des chapitres','Thème','Clair','Sombre','Enregistrer','Compilation…','Enregistrement automatique','Compilation automatique','Compilateur','Automatique','Autoriser les installations MiKTeX','Aperçu PDF','Installer puis recompiler','Espace pour déplacer · Alt + Espace pour zoomer','Ajouter une note'],
@@ -53,6 +54,8 @@ const supplemental={
   en:{projectHelp:'Use a path relative to this project, or choose a file.',languageHelp:'Follows the system language. Defaults to English when unavailable.',forwardHelp:'Enter a shortcut such as Ctrl+E. Press Enter or leave the field to save, Esc to cancel.',box:'Open the note composer after a box selection',settingsSaved:'Settings are saved and restored automatically.',autoHelp:'Auto-compile requires auto-save.',miKTeXHelp:'Download missing packages for this preview.'},
   tw:{projectHelp:'選擇檔案或輸入相對於目前專案的路徑。',languageHelp:'跟隨系統語言，無法辨識時使用英文。',forwardHelp:'輸入組合鍵如 Ctrl+E，按 Enter 或離開輸入框儲存，Esc 取消。',box:'框選後自動開啟 PDF 批註（無需右鍵）',settingsSaved:'設定會自動儲存，下次開啟時復原。',autoHelp:'自動編譯需先啟用自動儲存。',miKTeXHelp:'啟用後可下載缺少的套件，僅影響此預覽。'},
 };
+const languageToggle=$('language-toggle');
+initLabels();
 const translateNodes=[...document.querySelectorAll('[data-l],[data-l-label]')].map(el=>{
   const label=el.hasAttribute('data-l-label');return {el,label,key:label?el.dataset.lLabel:el.dataset.l,original:label?el.label:el.textContent};
 });
@@ -74,6 +77,9 @@ function translate(){
   language=/^zh-(TW|HK|MO)/i.test(value)?'tw':/^zh/i.test(value)?'zh':value.split('-')[0];
   if(!stateText[language])language='en';
   document.documentElement.lang=language==='tw'?'zh-TW':language==='zh'?'zh-CN':language;
+  setUILanguage(language);
+  languageToggle.title=language==='en'?'切换到简体中文':'Switch to English';
+  languageToggle.setAttribute('aria-label',languageToggle.title);
   const row=localeValues[language], labels=row?Object.fromEntries(localeKeys.map((key,i)=>[key,row[i]])):{};
   for(const {el,label,key,original} of translateNodes){
     const text=labels[key]??supplemental[language]?.[key]??(language==='zh'?null:supplemental.en[key])??original;
@@ -82,12 +88,17 @@ function translate(){
   compile.querySelector('.compile-idle').textContent=stateText[language][8];
   $('pan-label').textContent=stateText[language][panMode?7:6];
   if(statusKind>=0)setStatus(statusKind,status.dataset.error==='true');
+  else if(model){
+    // A transient message may refer to an operation in the previous language.
+    const state=compiling?2:conf?4:mdMode?3:model.sync?1:5;
+    setStatus(state,state===5);
+  }
 }
 async function request(name,body) {
   const options=body===undefined?{}:paperOptions({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const response=await fetch('/'+name,options);
   const result=await response.json();
-  if(!response.ok)throw new Error(result.error||'本地预览请求失败。');
+  if(!response.ok)throw new Error(result.error||tr('本地预览请求失败。', 'The local preview request failed.'));
   return result;
 }
 function saveSetting(key,value) {
@@ -137,7 +148,32 @@ function setTheme(value){
 }
 preferences.theme=normalizeTheme(preferences.theme);
 option('theme',setTheme);setTheme(preferences.theme);
-option('language',translate);translate();
+function changeLanguage(){
+  const anchor=richMode?richEditor?.saveScrollState():null;
+  translate();
+  updateView();
+  richEditor?.invalidateLayout();
+  if(richEditor){
+    updateRichSaveBtn(richEditor.dirtyCount());
+    if(anchor)richEditor.restoreScroll(anchor);
+    if(pendingEditBoxes.length){
+      const changes=new Map(richEditor.getPendingRevisions().map(r=>[r.blockId,r]));
+      for(const entry of pendingEditBoxes){
+        const change=changes.get(entry.blockId);
+        if(change){entry.action=change.action;entry.summary=change.summary;}
+      }
+    }
+    queuePaint();
+  }
+  document.dispatchEvent(new Event('texpin-language'));
+}
+option('language',changeLanguage);translate();
+languageToggle.onpointerdown=e=>e.preventDefault();
+languageToggle.onclick=()=>{
+  const select=$('language');
+  select.value=language==='en'?'zh-CN':'en';
+  select.dispatchEvent(new Event('change'));
+};
 option('editor-mode');option('source-font-size');
 if(preferences['pdf-paper']==='black')preferences['pdf-paper']='gray';
 option('pdf-paper',v=>preview.dataset.paper=v);preview.dataset.paper=paper.value;
@@ -167,8 +203,8 @@ forward.onkeydown=e=>{
 $('settings-save').onclick=async()=>{
   try{
     await savingSettings;
-    $('settings-save-status').textContent=language==='en'?'Settings saved.':'设置已保存。';
-  }catch(error){$('settings-save-status').textContent=error.message;}
+    bindUI($('settings-save-status'),['设置已保存。','Settings saved.']);
+  }catch(error){bindUI($('settings-save-status'),error.message);}
 };
 
 pdfjs.GlobalWorkerOptions.workerSrc='/vendor/pdfjs/build/pdf.worker.mjs';
@@ -299,7 +335,7 @@ async function waitCompareSurface(timeoutMs=2600){
 }
 async function centerLeftPdfOnRichPoint(info){
   if(!pdfBuild||pdfBuild!==model?.pdf_revision){
-    message('PDF 尚未准备好，请先等待编译完成。',true);
+    message(tr('PDF 尚未准备好，请先等待编译完成。', 'The PDF is not ready yet. Wait for the build to finish.'),true);
     return;
   }
   if(compare&&!compare.isOpen())compare.setOpen(true);
@@ -307,7 +343,7 @@ async function centerLeftPdfOnRichPoint(info){
   if(!side||!richMode)return;
   const hit=await locateRevisionBox(info,pdfBuild,{allowStale:!model?.sync});
   if(!hit){
-    message('当前位置暂未找到对应的 PDF 区域。',true);
+    message(tr('当前位置暂未找到对应的 PDF 区域。', 'Could not find this location in the PDF.'),true);
     return;
   }
   const curSide=compare?.surface(pdfBuild);
@@ -340,7 +376,7 @@ async function centerLeftPdfOnRichPoint(info){
   at.view.div.append(mark);
   syncMarks.add(mark);
   setTimeout(()=>{mark.remove();syncMarks.delete(mark);},1600);
-  message(richSyncBound?'已在左侧对照居中展示，并重新校准左右翻页绑定。':'已在左侧对照居中展示对应内容。');
+  message(richSyncBound?tr('已在左侧对照居中展示，并重新校准左右翻页绑定。', 'Centered the passage in the reference PDF and realigned linked scrolling.'):tr('已在左侧对照居中展示对应内容。', 'Centered the passage in the reference PDF.'));
 }
 function captureTopPdfProbes(pdfPane,pdfViewer){
   const probes=[];
@@ -505,7 +541,8 @@ function paintPendingEditPins(pane,v,revision){
         view.div.append(pin);
       }
       pin.textContent=String(entry.index);
-      const tip=`待推送修订 #${entry.index}（${entry.action}）：${entry.summary}（点击前往富文本查看）`;
+      const tip=tr(`待推送修订 #${entry.index}（${entry.action}）：${entry.summary}（点击前往富文本查看）`,
+        `Pending change #${entry.index} (${entry.action}): ${entry.summary}. Click to review in Rich Text.`);
       pin.title=tip;
       pin.setAttribute('aria-label',tip);
       // Avoid vertical collision with existing amber note pins and sibling red spheres on this page
@@ -532,7 +569,7 @@ function paintPendingEditPins(pane,v,revision){
 function openRichNote(captured,anchor=null){
   if(!captured||!model)return false;
   if(captured.dirty){
-    message('当前段落有未推送改动，请先按 Ctrl+S 推送编辑后再提问或添加批注。',true);
+    message(tr('当前段落有未推送改动，请先按 Ctrl+S 推送编辑后再提问或添加批注。', 'This paragraph has pending edits. Press Ctrl+S to apply them before asking a question or adding a note.'),true);
     return true;
   }
   const box=captured.box;
@@ -547,7 +584,7 @@ function openRichNote(captured,anchor=null){
 const warnRichUnsaved=e=>{e.preventDefault();e.returnValue='';};
 function updateRichSaveBtn(count){
   const label=richSaveBtn.querySelector('.btn-label');
-  if(label)label.textContent=count?`推送编辑（${count}）`:'推送编辑';
+  if(label)bindUI(label,count?[`推送编辑（${count}）`,`Apply edits (${count})`]:['推送编辑','Apply edits']);
   richSaveBtn.disabled=richSaving||!count;
   richSaveBtn.dataset.dirty=String(count>0);
   if(count)window.addEventListener('beforeunload',warnRichUnsaved);
@@ -565,12 +602,12 @@ async function saveRichEdits(){
   if(!richEditor?.isDirty()||!model)return;
   if(richHost.querySelector('.rich-conflicts')){
     if(!richMode)setRightMode('rich',{skipAutoLocate:true});
-    message('请核对重叠修订，或选择稍后处理。');
+    message(tr('请核对重叠修订，或选择稍后处理。', 'Review the conflicts or choose Decide later.'));
     return;
   }
   if(richSaving||compiling||loading){
     pushQueued=true;
-    message('已记下推送请求，当前操作结束后继续。');
+    message(tr('已记下推送请求，当前操作结束后继续。', 'Your edits will be applied when the current operation finishes.'));
     return;
   }
   richSaving=true;
@@ -634,7 +671,7 @@ function setRightMode(next,opts={}){
   if(wantRich===richMode)return;
   const epoch=++modeSwitchEpoch;
   if(wantRich){
-    if(model?.document_type!=='latex'){message('富文本模式仅支持当前 .tex 论文。',true);return;}
+    if(model?.document_type!=='latex'){message(tr('富文本模式仅支持当前 .tex 论文。', 'Rich Text is available for the current .tex file only.'),true);return;}
     // Capture right-side PDF position, heading anchors, and visible text probes BEFORE hiding #preview!
     const savedPdfTop=preview.scrollTop;
     const savedPdfMax=Math.max(1,preview.scrollHeight-preview.clientHeight);
@@ -962,7 +999,7 @@ async function syncRequest(direction,detail={}){
 async function reverse(selected){
   const response=await syncRequest('selection',{points:selected.points});
   const rows=response.results.map(r=>r.data).filter(Boolean);
-  if(!rows.length)throw new Error(response.results.find(r=>r.error)?.error||'没有找到选区的 LaTeX 源码。');
+  if(!rows.length)throw new Error(response.results.find(r=>r.error)?.error||tr('没有找到选区的 LaTeX 源码。', 'Could not find the LaTeX source for this selection.'));
   return rows;
 }
 async function mapSelection(selected,state,mainOnly=false){
@@ -984,10 +1021,10 @@ async function mapSelection(selected,state,mainOnly=false){
 }
 async function noteFor(selected,bounds) {
   const requestState=pdfState();
-  if(!requestState.ready){message('请先成功编译当前修改，再定位。',true);return;}
+  if(!requestState.ready){message(tr('请先成功编译当前修改，再定位。', 'Compile your latest changes before jumping to this location.'),true);return;}
   try{
     const mapped=await mapSelection(selected,requestState);
-    if(!mapped)throw new Error('没有找到选区的 LaTeX 源码。');
+    if(!mapped)throw new Error(tr('没有找到选区的 LaTeX 源码。', 'Could not find the LaTeX source for this selection.'));
     notes.open({...mapped,pdf:{pdf_revision:requestState.build,rectangles:selected.rectangles,
         selectionText:selected.text.trim(),approximate:mapped.approximate}},
       {left:bounds.left,top:bounds.bottom,selectionTop:bounds.top,selectionBottom:bounds.bottom});
@@ -1059,7 +1096,7 @@ const compareRightHandler={
   onDouble:e=>{
     const side=compare.surface(pdfBuild);
     if(side)void reverseFromPdf(e,side.pane,side.viewer);
-    else message('左侧对照 PDF 尚未准备好。',true);
+    else message(tr('左侧对照 PDF 尚未准备好。', 'The reference PDF is not ready yet.'),true);
   },
 };
 const richRightHandler={
@@ -1067,7 +1104,7 @@ const richRightHandler={
   shouldIgnore:e=>Boolean(e.target?.closest?.('.rich-toolbar,.rich-chip-popover,button,.rich-card-actions,.rich-change-list')),
   prepareSingle:e=>prepareRichContextMenu(e),
   onDouble:e=>{
-    if(!richEditor.revealAtEvent(e))message('请右键双击富文本正文、公式或图卡以定位到源码。',true);
+    if(!richEditor.revealAtEvent(e))message(tr('请右键双击富文本正文、公式或图卡以定位到源码。', 'Double-right-click text, an equation or a figure in Rich Text to jump to its source.'),true);
   },
 };
 quickAction.onclick=()=>{
@@ -1101,7 +1138,7 @@ function queuePaint(){
 compare=createPdfComparison({
   primary:preview,mainViewer:viewer,PDFViewer,PDFLinkService,EventBus,ready:()=>mdMode?'':pdfBuild,
   keepMainPosition(change){const prior=position();change();if(!richMode)setZoom(zoom,true,prior);},
-  onAsk(pane){if(!annotate(pane))message('请先在左侧 PDF 选中文字。');},
+  onAsk(pane){if(!annotate(pane))message(tr('请先在左侧 PDF 选中文字。', 'Select text in the reference PDF first.'));},
   onContext:(e,pane)=>rightClickRouter.handle(e,compareRightHandler,pane),
   onPaint(pane,v){
     if(model?.sync){
@@ -1263,7 +1300,7 @@ function updateView(){
   // 推送编辑 button stays visible in BOTH PDF and Rich-Text modes!
   richSaveBtn.hidden=mdMode||!isLatex;
   previewMode.hidden=!isMd;
-  previewMode.textContent=isMd&&!mdMode?'Markdown 预览':(localeValues[language]?.[localeKeys.indexOf('pdfPreview')]??'PDF 预览');
+  previewMode.textContent=isMd&&!mdMode?tr('Markdown 预览', 'Markdown preview'):(localeValues[language]?.[localeKeys.indexOf('pdfPreview')]??tr('PDF 预览', 'PDF preview'));
   previewMode.setAttribute('aria-pressed',String(isMd&&!mdMode));
   markdown.hidden=!mdMode;
   richHost.hidden=!richMode||mdMode||!log.hidden;
@@ -1283,8 +1320,8 @@ function updateView(){
   const zoomBtn=$('zoom-fit');
   zoomBtn.disabled=hideViewPill;
   zoomBtn.title=richMode
-    ?'点击切换 100% / 120%，悬停可在 50%–200% 间缩放。行内公式跟随文字，独立公式和图片保持原大小。'
-    :'PDF 缩放：点击在 100% 与 120% 之间切换，悬停展开 50%–200% 缩放滚轮';
+    ?tr('点击切换 100% / 120%，悬停可在 50%–200% 间缩放。行内公式跟随文字，独立公式和图片保持原大小。', 'Click to switch between 100% and 120%, or hover to zoom from 50% to 200%. Inline math scales with the text. Display equations and images keep their size.')
+    :tr('PDF 缩放：点击在 100% 与 120% 之间切换，悬停展开 50%–200% 缩放滚轮', 'Click to switch between 100% and 120%, or hover to open the PDF zoom dial (50%–200%).');
   if(hideViewPill)zoomDial.close();
   else zoomDial.update();
 }
@@ -1313,7 +1350,7 @@ function showLog(result){
   $('rich-log-open').hidden=!richMode||result.ok!==false;
   const jump=$('log-jump'),where=result.error;
   jump.hidden=!where?.path;
-  jump.textContent=where?.line?'定位到第 '+where.line+' 行':'';
+  bindUI(jump,where?.line?['定位到第 '+where.line+' 行','Go to line '+where.line]:'');
   jump.onclick=()=>{if(where?.path)void globalThis.paperPdfNativeReveal(where).catch(error=>message(error.message,true));};
   const install=$('compile-install');install.hidden=!/not found|missing.+package|cannot find/i.test(result.log||'')||$('miktex-install').checked;
 }
@@ -1369,6 +1406,7 @@ async function pollSource(){
   if(!model||loading||polling||navigating||compiling||richSaving)return;
   polling=true;
   try{
+    if(richMode&&!document.hidden)richEditor.refreshFigures();
     const next=await request('document',{include_source:false});
     if(richSaving||loading||compiling||navigating)return;
     if(next.version===model.version&&next.project_version===model.project_version){
@@ -1378,16 +1416,17 @@ async function pollSource(){
     if(notes.snapshot().length||notes.pending()||globalThis.paperPdfRichDirty()){
       if(!conf){
         conf=true;
-        if(richEditor.isDirty())message('源码已更新，可继续编辑。推送时将自动合并，重叠部分会请你核对。');
+        if(richEditor.isDirty())message(tr('源码已更新，可继续编辑。推送时将自动合并，重叠部分会请你核对。', 'The source changed. Keep editing. TeXPin will merge your edits when you apply them and ask you to review conflicts.'));
         else setStatus(4);
       }
       return;
     }
     await readProject();
-  }catch(error){if(!/编辑权|继续/.test(error.message))message(error.message,true);}
+  }catch(error){if(!/编辑权|继续|active preview|resume here/i.test(error.message))message(error.message,true);}
   finally{polling=false;}
 }
 async function nativeRefresh(){
+  if(richMode)richEditor.refreshFigures(true);
   refreshStatus=true;
   try{await globalThis.paperPdfNativeRefresh();}
   finally{refreshStatus=false;}
@@ -1492,13 +1531,13 @@ async function jumpToSourceLocation(where){
   pendingForward=true;
   try{
     const sameMain=normalizePath(where.path)===normalizePath(model.path);
-    const lineLabel='第 '+where.line+' 行';
-    const staleHint=(where.dirty||conf||!model.sync)?'（源码有未同步改动，位置可能略有偏差）':'';
+    const lineLabel=tr('第 '+where.line+' 行','line '+where.line);
+    const staleHint=(where.dirty||conf||!model.sync)?tr('（源码有未同步改动，位置可能略有偏差）', ' (The source has changed, so the position may be approximate.)'):'';
     if(mdMode){
       const total=Math.max(1,(model.source||'').split('\n').length);
       const frac=cap((where.line-1)/Math.max(1,total-1),0,1);
       markdown.scrollTop=Math.round(frac*Math.max(0,markdown.scrollHeight-markdown.clientHeight));
-      message('已定位到 Markdown '+lineLabel+staleHint);
+      message(tr('已定位到 Markdown ', 'Located in Markdown at ')+lineLabel+staleHint);
       return;
     }
     if(richMode){
@@ -1529,29 +1568,29 @@ async function jumpToSourceLocation(where){
         setRightMode('pdf',{skipAutoLocate:true});
         const found=await findForwardBox(where,pdfBuild,{allowStale:true});
         if(epoch!==forwardEpoch)return;
-        if(!found?.box)throw new Error('这个位置没有对应的 PDF 内容。');
+        if(!found?.box)throw new Error(tr('这个位置没有对应的 PDF 内容。', 'No PDF content matches this location.'));
         await focusPdfBox(preview,viewer,found.box,{dropOld:true});
         rememberPosition();
         outline?.refresh?.();
-        message('已定位到 PDF '+lineLabel+staleHint);
+        message(tr('已定位到 PDF ', 'Located in the PDF at ')+lineLabel+staleHint);
         return;
       }
       if(jumpedRich||jumpedLeftPdf){
-        const targetDesc=jumpedRich&&jumpedLeftPdf?'富文本与左侧 PDF ':jumpedRich?'富文本':'左侧 PDF ';
-        message('已定位到'+targetDesc+lineLabel+staleHint);
+        const targetDesc=jumpedRich&&jumpedLeftPdf?tr('富文本与左侧 PDF ', 'Rich Text and the reference PDF at '):jumpedRich?tr('富文本', 'Rich Text at '):tr('左侧 PDF ', 'the reference PDF at ');
+        message(tr('已定位到', 'Located in ')+targetDesc+lineLabel+staleHint);
         return;
       }
-      throw new Error('这个位置没有对应的预览内容。');
+      throw new Error(tr('这个位置没有对应的预览内容。', 'No preview content matches this location.'));
     }
-    if(!pdfBuild)throw new Error('PDF 尚未准备好，请先等待编译完成。');
+    if(!pdfBuild)throw new Error(tr('PDF 尚未准备好，请先等待编译完成。', 'The PDF is not ready yet. Wait for the build to finish.'));
     if(!log.hidden)logView(false);
     const found=await findForwardBox(where,pdfBuild,{allowStale:true});
     if(epoch!==forwardEpoch)return;
-    if(!found?.box)throw new Error('这个位置没有对应的 PDF 内容。');
+    if(!found?.box)throw new Error(tr('这个位置没有对应的 PDF 内容。', 'No PDF content matches this location.'));
     await focusPdfBox(preview,viewer,found.box,{dropOld:true});
     rememberPosition();
     outline?.refresh?.();
-    message('已定位到 PDF '+lineLabel+staleHint);
+    message(tr('已定位到 PDF ', 'Located in the PDF at ')+lineLabel+staleHint);
   }catch(error){
     if(epoch===forwardEpoch)message(error.message,true);
   }finally{
@@ -1572,8 +1611,8 @@ let lastRevealAt=0,lastPdfLinkAt=0;
 async function reverseFromPdf(e,pane,v){
   if(e.target?.closest?.(PDF_RIGHT_IGNORE))return;
   if(!pdfState().ready){
-    if(!pdfBuild)message('PDF 尚未准备好，请先等待编译完成。',true);
-    else message('源码已改动或未同步，请先刷新 PDF 后再定位到 .tex 源码。',true);
+    if(!pdfBuild)message(tr('PDF 尚未准备好，请先等待编译完成。', 'The PDF is not ready yet. Wait for the build to finish.'),true);
+    else message(tr('源码已改动或未同步，请先刷新 PDF 后再定位到 .tex 源码。', 'The PDF is out of sync. Refresh it before jumping to the .tex source.'),true);
     return;
   }
   const page=e.target.closest('.page'),point=page&&pdfPoint(v,page,e.clientX,e.clientY);
@@ -1588,7 +1627,7 @@ async function reverseFromPdf(e,pane,v){
     const where=await syncRequest('backward',point);
     message(await globalThis.paperPdfNativeReveal(where));
   }catch(error){
-    const text=/没有对应源码/.test(error.message)?'该处没有对应的富文本位置，请双击 PDF 正文或公式。':error.message;
+    const text=/没有对应源码|no matching source/i.test(error.message)?tr('该处没有对应的富文本位置，请双击 PDF 正文或公式。', 'No matching location in Rich Text. Double-click text or an equation in the PDF.'):error.message;
     message(text,true);
   }
 }
@@ -1602,7 +1641,7 @@ async function jumpRichFromLeftPdf(e,pane,v){
   e.preventDefault();
   window.getSelection()?.removeAllRanges();
   if(!pdfState().ready){
-    message('PDF 尚未与当前源码同步，请先刷新 PDF 后再定位富文本。',true);
+    message(tr('PDF 尚未与当前源码同步，请先刷新 PDF 后再定位富文本。', 'The PDF is out of sync. Refresh it before jumping to Rich Text.'),true);
     return;
   }
   try{
@@ -1617,17 +1656,17 @@ async function jumpRichFromLeftPdf(e,pane,v){
         syncCalibrationAnchor={r:richHost.scrollTop,p:pane.scrollTop};
         syncAnchorsCache=null;
         message(richSyncBound
-          ?'已在右侧富文本定位第 '+where.line+' 行，并重新校准左右翻页绑定。'
-          :'已在右侧富文本定位第 '+where.line+' 行。');
+          ?tr('已在右侧富文本定位第 '+where.line+' 行，并重新校准左右翻页绑定。','Located line '+where.line+' in Rich Text and realigned linked scrolling.')
+          :tr('已在右侧富文本定位第 '+where.line+' 行。','Located line '+where.line+' in Rich Text.'));
       }else{
-        message('未在右侧富文本中找到第 '+where.line+' 行对应内容。',true);
+        message(tr('未在右侧富文本中找到第 '+where.line+' 行对应内容。','Could not find line '+where.line+' in Rich Text.'),true);
       }
     }else{
       const subName=String(where.path||'').split(/[\\/]/).at(-1)||where.path;
-      message('该位置位于子文件 '+subName+' 第 '+where.line+' 行（富文本仅展示主文件）。');
+      message(tr('该位置位于子文件 '+subName+' 第 '+where.line+' 行（富文本仅展示主文件）。','This location is in '+subName+' at line '+where.line+'. Rich Text shows only the main file.'));
     }
   }catch(error){
-    const text=/没有对应源码/.test(error.message)?'该处没有对应的富文本位置，请双击 PDF 正文或公式。':error.message;
+    const text=/没有对应源码|no matching source/i.test(error.message)?tr('该处没有对应的富文本位置，请双击 PDF 正文或公式。', 'No matching location in Rich Text. Double-click text or an equation in the PDF.'):error.message;
     message(text,true);
   }
 }
@@ -1660,19 +1699,19 @@ async function jumpBetweenPdfs(e,fromPane,fromViewer,toPane,toViewer,targetLabel
   await focusPdfBox(toPane,toViewer,{page:point.page,rect},{dropOld:true});
   if(toPane===preview){rememberPosition();outline?.refresh?.();}
   else compare.refreshOutline?.();
-  message('已在'+targetLabel+'居中定位第 '+point.page+' 页对应位置。');
+  message(tr('已在'+targetLabel+'居中定位第 '+point.page+' 页对应位置。','Centered the matching position on page '+point.page+' in the '+targetLabel+'.'));
 }
 preview.addEventListener('dblclick',e=>{
   if(richMode||mdMode||!compare.isOpen())return;
   const side=compare.surface(pdfBuild);
-  if(side)void jumpBetweenPdfs(e,preview,viewer,side.pane,side.viewer,'左侧对照 PDF');
+  if(side)void jumpBetweenPdfs(e,preview,viewer,side.pane,side.viewer,tr('左侧对照 PDF', 'reference PDF'));
 });
 compare.scrollEl.addEventListener('dblclick',e=>{
   if(mdMode)return;
   const side=compare.surface(pdfBuild);
   if(!side)return;
   if(richMode)void jumpRichFromLeftPdf(e,side.pane,side.viewer);
-  else void jumpBetweenPdfs(e,side.pane,side.viewer,preview,viewer,'右侧 PDF');
+  else void jumpBetweenPdfs(e,side.pane,side.viewer,preview,viewer,tr('右侧 PDF', 'PDF on the right'));
 });
 
 startPaperWorkbench({

@@ -1,4 +1,5 @@
-const el = (tag, className, text) => Object.assign(document.createElement(tag), {className, textContent: text ?? ''});
+import {bindUI, uiElement} from './i18n.mjs';
+const el = (tag, className, text) => uiElement(tag, {className, textContent: text ?? ''});
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function centerPdfHorizontally(pane, viewer, pageNumber = 0) {
@@ -66,7 +67,7 @@ export function mountZoomDial(button, dial, zoom, change, commit = null) {
 
   const readout = el('div', 'zoom-dial-value');
   const value = el('strong', '');
-  const caption = el('span', 'zoom-dial-caption', '滚轮或拖动');
+  const caption = el('span', 'zoom-dial-caption', ['滚轮或拖动', 'Scroll or drag']);
   readout.append(value, caption);
   face.append(readout);
 
@@ -328,13 +329,13 @@ export function mountOutline(container, preview, viewer, events, initial = 'whee
   const heading = el('div', 'outline-heading');
   const modeSwitch = el('div', 'outline-mode-switch');
   modeSwitch.setAttribute('role', 'group');
-  modeSwitch.setAttribute('aria-label', '切换目录样式');
-  const wheelBtn = el('button', 'outline-mode-btn', '轮盘');
-  const timelineBtn = el('button', 'outline-mode-btn', '时间线');
+  bindUI(modeSwitch, ['切换目录样式', 'Switch outline style'], 'aria-label');
+  const wheelBtn = el('button', 'outline-mode-btn', ['轮盘', 'Wheel']);
+  const timelineBtn = el('button', 'outline-mode-btn', ['时间线', 'Timeline']);
   wheelBtn.type = 'button';
   timelineBtn.type = 'button';
   modeSwitch.append(wheelBtn, timelineBtn);
-  heading.append(el('span', 'outline-title', '章节目录'), modeSwitch);
+  heading.append(el('span', 'outline-title', ['章节目录', 'Outline']), modeSwitch);
 
   const list = el('div', 'outline-chapters'), sub = el('div', 'pdf-subdial');
   rotor.append(wheel, heading, list, sub);
@@ -465,8 +466,10 @@ export function mountOutline(container, preview, viewer, events, initial = 'whee
     cell.type = 'button';
     cell.dataset.index = String(index);
     cell.dataset.depth = String(group.depth);
-    cell.title = (group.number ? group.number + ' ' : '') + group.title + ' (第 ' + group.page + ' 页)';
-    cell.setAttribute('aria-label', '跳转到章节 ' + cell.title);
+    const headingText = (group.number ? group.number + ' ' : '') + group.title;
+    const labels = [headingText + ' (第 ' + group.page + ' 页)', headingText + ' (p. ' + group.page + ')'];
+    bindUI(cell, labels, 'title');
+    bindUI(cell, ['跳转到章节 ' + labels[0], 'Go to section ' + labels[1]], 'aria-label');
     const title = el('span', 'pdf-dial-title', group.title);
     const shortNum = displayNumber(group);
     if (style === 'timeline') {
@@ -671,8 +674,9 @@ export function mountOutline(container, preview, viewer, events, initial = 'whee
       prevTitleTotal = total;
       prevInExtra = inExtra;
       const nextTitle = (inExtra ? '富文本 · 对应第 ' : 'PDF 第 ') + displayPage + ' 页，共 ' + total + ' 页 · 拖动翻页，悬停或点击打开章节目录';
-      handle.title = nextTitle;
-      handle.setAttribute('aria-label', nextTitle);
+      const labels = [nextTitle, (inExtra ? 'Rich Text · PDF page ' : 'PDF page ') + displayPage + ' of ' + total + ' · Drag to turn pages, hover or click for the outline'];
+      bindUI(handle, labels, 'title');
+      bindUI(handle, labels, 'aria-label');
     }
     if (lastOpen && (activeChanged || prevClassActive !== active || prevStyle !== style)) {
       updateClasses();

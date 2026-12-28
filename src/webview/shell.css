@@ -830,6 +830,16 @@ button svg {
 #toolbar-system button:hover:not(:disabled) svg {
   color: var(--icon-hover);
 }
+#toolbar-system #language-toggle {
+  gap: 5px; padding: 0 8px; height: 30px; font-size: 12px;
+  border-color: var(--border); color: var(--text-secondary);
+  background: var(--surface); border-radius: var(--radius-sm);
+}
+#toolbar-system #language-toggle:hover { background: var(--hover); border-color: var(--accent-border); }
+#language-toggle span[aria-hidden] { color: var(--muted); }
+html:lang(en) #language-toggle [lang="en"], html:lang(zh) #language-toggle [lang="zh-CN"] {
+  font-weight: 700; color: var(--accent-ink);
+}
 #toolbar-left .icon-button,
 #toolbar-system .icon-button {
   width: 34px;
@@ -1591,6 +1601,23 @@ body > main {
 .pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor.no-subdial {
   width: min(390px, calc(100% - 54px));
 }
+/* Give longer English headings a second line within the existing wheel spacing. */
+html:lang(en) .pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor:not(.no-subdial) {
+  width: min(664px, calc(100% - 54px));
+}
+html:lang(en) .pdf-outline[data-outline-style="wheel"] .outline-chapters > .pdf-dial-tick {
+  width: calc(49% - 16px); font-size: 14px; padding-block: 3px;
+}
+html:lang(en) .pdf-outline[data-outline-style="wheel"] .pdf-dial-rotor .pdf-subdial {
+  width: calc(43% - 16px);
+}
+html:lang(en) .pdf-outline[data-outline-style="wheel"] .pdf-subdial .pdf-dial-tick {
+  font-size: 13px; padding-block: 2px;
+}
+html:lang(en) .pdf-outline .pdf-dial-title {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.1;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
 .pdf-outline[data-outline-style="wheel"] .outline-chapters {
   flex: 1; overflow: hidden;
 }
@@ -1775,6 +1802,11 @@ body[data-color="dark"] #pdf-zoom-dial {
   #app-toolbar:has(#annotations-send:not([hidden])) .toolbar-left { flex: 1 0 100%; }
   #app-toolbar:has(#annotations-send:not([hidden])) .toolbar-center { justify-content: flex-start; }
 }
+@media (max-width: 1440px) {
+  html:lang(en) #app-toolbar button:not(#language-toggle) { font-size: 13px; gap: 4px; }
+  html:lang(en) #app-toolbar .toolbar-sep { margin-inline: 1px; }
+  html:lang(en) #toolbar-system #paperpdf-shortcuts-button { padding-inline: 6px; }
+}
 @media (max-width: 1279px) {
   #toolbar-left { display: contents; }
   #toolbar-left > .toolbar-sep { order: 1; flex: 0 0 100%; height: 1px; margin: 0; }
@@ -1785,6 +1817,17 @@ body[data-color="dark"] #pdf-zoom-dial {
   .toolbar-zone, .toolbar-actions, .toolbar-review { gap: 2px; }
   #annotations-toggle, #annotations-send, #paperpdf-shortcuts-button { padding-inline: 6px; }
   .toolbar-menu { max-height: max(120px, calc(100vh - 154px)); }
+}
+@media (max-width: 880px), (1280px <= width < 1410px) {
+  html:lang(en) #paperpdf-shortcuts-button .btn-label,
+  html:lang(en) #pan-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (max-width: 780px) {
+  #app-toolbar .toolbar-sep { display: none; }
+  #app-toolbar #toolbar-left > .toolbar-sep { display: block; }
+  #toolbar-system #language-toggle { gap: 3px; padding-inline: 5px; }
+  .toolbar-center { flex-basis: 68px; }
+  #app-toolbar button:not(.icon-button, #language-toggle, .toolbar-find-btn) { padding-inline: 5px; }
 }
 @media (max-width: 580px) {
   .toolbar-menu { max-height: max(120px, calc(100vh - 238px)); }

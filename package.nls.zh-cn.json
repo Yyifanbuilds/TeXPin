@@ -1,0 +1,9 @@
+{
+  "description": "在 VS Code 中对照编译后的 PDF 审阅、编辑和批注 LaTeX 论文。",
+  "chooseViewer": "选择 PDF 预览方式",
+  "openInEditor": "用 TeXPin 打开论文 PDF",
+  "syncFromEditor": "定位当前源码行到预览",
+  "pythonPath": "Python 3.10+ 可执行文件的绝对路径。留空自动查找。",
+  "sumatraCommand": "SumatraPDF 的原有执行文件。留空时沿用 LaTeX Workshop 的 Sumatra 设置。",
+  "sumatraArgs": "SumatraPDF 的原有参数。%PDF% 替换成实际输出的 PDF。"
+}

@@ -1,3 +1,4 @@
+import {tr} from '../i18n.mjs';
 // Half-open coordinates in the original [start,end) and the edit [from,to).
 // Prefix/suffix trimming and a bounded Myers search keep keystrokes inexpensive.
 // On a large rewrite, split around a surviving run instead of marking the whole
@@ -138,7 +139,7 @@ export function applyEdits(base, edits, start = 0, end = base.length) {
   let out = '', cursor = start;
   for (const change of edits) {
     if (change.start < cursor || change.end < change.start || change.end > end) {
-      throw new Error('修订范围不一致，已保留草稿。');
+      throw new Error(tr('修订范围不一致，已保留草稿。', 'The edit ranges are inconsistent. Your draft is safe.'));
     }
     out += base.slice(cursor, change.start) + change.text;
     cursor = change.end;

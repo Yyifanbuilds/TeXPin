@@ -470,8 +470,9 @@ body[data-color="dark"] #rich-editor { --add-ink: #67debd; }
   outline: 2px solid var(--accent-border);
   outline-offset: 1px;
 }
+html:lang(en) #rich-editor { --rich-new-paragraph: "Type a new paragraph…"; }
 .rich-para-wrap.is-empty .rich-prose::before {
-  content: '输入新段落…';
+  content: var(--rich-new-paragraph, '输入新段落…');
   position: absolute;
   color: var(--muted);
   pointer-events: none;

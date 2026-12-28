@@ -1,65 +1,94 @@
-# TeXPin 使用与论文修改历史
+**English**  ·  [简体中文](USAGE.zh-CN.md)
 
-[从零交给 AI 安装](INSTALL_WITH_AI.md) · [安装与快速上手](../README.md) · [图文教程](main.pdf)
+# Using TeXPin
 
-在 Windows 的 VS Code 内预览、编辑和批注 LaTeX 工程。TeXPin 自带页面、PDF 编辑与批注、本机编译服务和 SyncTeX 适配，不需要安装 LaTeX in AI Sidebar（latex-codex）。
+[Install with AI](INSTALL_WITH_AI.md) · [Quick start](../README.md#get-started) · [Illustrated tutorial](main.en.pdf) · [Practice project](https://github.com/Yyifanbuilds/TeXPin/releases/download/v0.9.3/TeXPin-0.9.3-tutorial.zip)
 
-## 使用
+TeXPin lets you read, edit and annotate a LaTeX project in VS Code on Windows. It includes a local build service, a PDF viewer, a rich text editor and SyncTeX support. It runs independently of LaTeX in AI Sidebar (`latex-codex`).
 
-1. 右键 `.tex`，点「选择 PDF 预览方式」，可选 **SumatraPDF**、**TeXPin** 或 **同时打开**。已接入 LaTeX Workshop 的工程继续使用原来的「查看 LaTeX PDF 文件」和 **Ctrl+Alt+V**。未安装 LaTeX Workshop 时，TeXPin 也提供同一快捷键入口。已经在 TeXPin 中时，点「普通 PDF」用 SumatraPDF 打开工程的已编译 PDF，无需关闭 TeXPin。
-2. 在 TeXPin 富文本模式下，左键双击左侧对照 PDF 可跳到右侧富文本对应位置，左键双击右侧富文本可跳到左侧对照 PDF 对应位置；双 PDF 模式下，左键双击左右任一 PDF 可在另一侧 PDF 居中联动定位；在富文本及双 PDF（含单 PDF）各视图中，**右键双击**可跳回 VS Code 中对应的 `.tex` 源码行（**Shift + 右键**保留浏览器原生菜单）。选中文字或框选，按 **Enter** 或自定义快捷键打开输入框。**↑**（或 **Enter**）保存批注，**→** 将 TeX 源码选区作为对话的原生引用，不在消息正文里重复行号，也不添加模板或保存批注。正文包含选中文字和输入原文，长选区显示首尾。选 **Codex**、**Claude** 或 **Copilot** 会附上选区并复制正文，在当前对话按 **Ctrl+V** 粘贴；选 **Antigravity** 且原生即时提问可用时，会把源码引用和正文直接发送到当前对话。请先打开要继续的 Antigravity 对话，并保持输入框为空，否则原有草稿也会一起发送。输入框内按 **Shift+Enter** 换行。
-3. 点「批注」打开左侧全部批注，独立滚动和编辑。点击 PDF 上的批注编号，左栏跳到对应编辑框。拖动分隔线可调节宽度。用「设置 → 批注内容字号倍率」缩放内容，`1` 是默认字号，标题不跟着缩放。
-4. 点「附到对话框」，选择在「自定义」中已勾选的 AI 客户端（支持 **Codex**、**Antigravity**、**Claude**、**Copilot**）。原生选区附加后，在相应输入框按 **Ctrl+V** 粘贴批注。短选区显示短语，长选区只显示首尾片段，批注意见保持完整。不新开对话或自动发送。点顶栏「自定义」可配置「提问或批注」「保存批注」快捷键、勾选需要的 AI 客户端。默认「自动」按目标客户端的原生选区命令附加，已有键位可继续用。要清除某一项手动键位，点该行快捷键框按退格键，再点「保存」。
-5. 若要预览最新改动，先在 VS Code 保存源码，再点「刷新 PDF」。TeXPin 不会覆盖工程的已有 PDF。若编译日志表明临时目录中的 `.aux` 记录被截断，TeXPin 会重建受影响的辅助文件并自动重编一次，结果记入编译日志。
-6. 点击「富文本」，直接修改正文、编辑公式或插入引用。点击已有的公式卡片可展开「编辑公式」，按 Ctrl+M 可在正文中插入行内公式。编辑时会显示增删标记。检查所有待推送的修订后，点击「推送编辑」或按 Ctrl+S 写回主文件并重新编译。涉及自定义命令或复杂环境时，可右键双击定位到源码，直接在 VS Code 中修改。
-7. 点「TeX 梳理」可将当前 `.tex` 正文按「一句一行、段间空一行」整理并写回 VS Code（保留导言区、公式环境、图表、表格和注释不变），随后自动刷新 PDF，方便 SyncTeX 逐句定位与逐句修订。
-8. 点「左侧对照」在同一个 TeXPin 打开只读 PDF 栏。左右独立滚动和缩放，可拖中间分隔线，刷新 PDF 后两边同时更新并各自保留阅读位置。左栏选中文字后按 **Enter**、右键或点「提问 / 批注」，使用原来的对话交接和同一个批注列表。左栏不直接编辑 PDF 正文。
+## Choose a language
 
-在 PDF 预览里按 **Ctrl+F** 或点「查找」可搜索全文。按 **Enter** 跳到下一处，**Shift+Enter** 跳到上一处，**Esc** 关闭查找并返回 PDF。
+Click **中 / EN** next to the gear to switch between English and Simplified Chinese. Your choice is saved automatically. Switching keeps the current manuscript, notes and pending edits in place. Choose **Settings → Language → System** to follow the system again. The Command Palette and Explorer context menus use the VS Code display language.
 
-悬停在右上角的百分比上可展开缩放轮盘，滚动或拖动即可调整。单击百分比可在 100% 和 120% 之间切换。PDF 右侧的页码滑块可直接拖动滚动，悬停或点击展开目录。目录顶部可直接切换「轮盘」与「时间线」，均可点击对应章节跳转，时间线列表可独立滚动。「配色」提供 10 套浅色与 10 套深色主题。「PDF 背景」独立控制两栏纸面，保留「白色（原始）」，浅色和深色各有 6 种。核对彩色图表时请切回白色。AI 修改由对应的 VS Code 扩展执行，TeXPin 不在预览里应用或撤销 AI 改稿。
+## Open a paper and navigate
 
-## 富文本修订与并行修改
+Right-click the main `.tex` file and select **Choose PDF Viewer**. Choose **TeXPin**, **SumatraPDF** or **Open both**. If you use LaTeX Workshop, keep using its PDF viewer command or `Ctrl+Alt+V`. Without LaTeX Workshop, TeXPin provides the same shortcut. In TeXPin you can also open the project's compiled PDF in SumatraPDF without closing your preview.
 
-**查看公式和插图。** 行内公式会随文字缩放，独立公式和图片保持原大小。点「编辑公式」可展开源码，点「收起源码」回到预览。图片卡片可以预览 PDF 插图。若图片缺失，可检查图片路径和主文件中的 `\graphicspath` 设置。
+| To do this | Use this gesture or command |
+| --- | --- |
+| Locate the underlying `.tex` line in VS Code | Double-click with the **right** mouse button in either PDF or in Rich Text. Hold `Shift` and right-click for the browser menu. |
+| Go from source to preview | Run **TeXPin: Go to Current Source Line in Preview** with the cursor on the relevant line. |
+| Align two panes | Double-click with the **left** mouse button. The other pane jumps to the same passage, whether it shows the PDF or Rich Text. |
+| Find text in the PDF | Press `Ctrl+F` or click the search icon. `Enter` advances, `Shift+Enter` goes back and `Esc` closes search. |
+| Change zoom | Click the percentage to switch between 100% and 120%. Hover over it and scroll or drag the dial for finer control. |
+| Jump between pages or sections | Drag the page indicator, or hover over it to open the outline. Choose **Wheel** or **Timeline** and click a heading. The timeline scrolls independently. |
 
-**只撤回一处。** 在工具栏点击修订计数，打开「未推送的修订」。点击记录可定位到原文，点击该行的「还原」只撤回这一处。后面还有修改时也可以直接还原较早的编辑。
+**Compare** opens a read-only PDF on the left. Scroll and zoom each pane independently, drag the divider to resize them, or link scrolling in Rich Text. Refreshing updates both panes and keeps their reading positions. You can select and annotate text in the reference PDF. Both panes share the same notes.
 
-**选好阅读方式。** 切换「全部」「简洁」「无标记」只改变显示。三种视图都可以编辑并推送，标记不会写入 `.tex`。图文教程第 5 页可以直接用来练习替换和删除。
+**Theme** offers ten light and ten dark interface palettes. **PDF background** controls the paper color in both panes independently of the interface. It includes six light and six dark choices plus **White (original)**. Return to white to check the colors of figures.
 
-- **全部** 在每个自然段内从 1 开始编号。同一处替换使用一个编号，例如「② −4 +6」表示本段第 2 处修订，删除 4 个字，新增 6 个字。段下列出合计与逐处明细。点正文编号查看对应明细，点明细编号定位回正文，点「还原」只撤回本处。
-- 汉字、标点、空格按可见字符计数，行内公式和引用各算一个整体。只改格式时显示「Aa」，合并段落用「¶」标记。修订密集时正文只保留编号，悬停可看增删数。
-- **简洁** 只保留编号和新增文字的标记，点编号可展开明细。**无标记** 隐藏修订痕迹，适合通读和继续编辑。
+## Write and share notes
 
-**插入自然段。** 在标题、图片、表格、公式或列表之间移动鼠标，点空隙中出现的「＋」就能输入。新段落会放在完整的图表、公式环境或标题标签之外。空段尚未输入文字时不会写入源码。
+1. Select text or drag a box around it. In the PDF, press `Enter`, right-click or use **Ask / Note**. You can also set a keyboard shortcut under **Customize**.
+2. Type the request. Use `Shift+Enter` to add a line. Click the up arrow or press `Enter` to save. The right arrow starts a question without saving a note.
+3. Open **Notes** to edit the list. Click a numbered marker in the PDF to focus its note. The pane scrolls independently and you can drag its divider. **Settings → Note text size** scales only the note text. The default is 1.
+4. To review a batch, open the intended chat, then choose **Attach to chat**. Select an assistant you enabled under **Customize**. After the editor attaches the source selections, press `Ctrl+V` to paste the notes. Review them before sending. This action uses the current chat and leaves sending to you.
 
-- 在标题、图注或表注末尾按 `Enter`，在下方插段。光标在开头时按 `Enter`，在上方插段。
-- 点击工具栏「＋ 段落」或按 `Ctrl+Enter`，在当前内容下方插段。按住 `Shift` 点击该按钮或按 `Ctrl+Shift+Enter`，在上方插段。
-- 正文里按 `Enter` 分段，段首按 `Backspace` 或段尾按 `Delete` 合段。新建空段可按这两个键移除。用 `Ctrl+Z` 撤销，`Ctrl+Y` 重做。连续正文可以跨段拖选并替换、删除或粘贴，跨越图表、公式或标题时请分开操作。
+**Asking about one passage.** The right arrow attaches the TeX selection as a native source reference. The message contains your wording and the selected text, using the beginning and end of long selections. It omits duplicate line numbers and batch instructions. With Codex, Claude or Copilot, paste the copied message into the current chat with `Ctrl+V`.
 
-**与 AI 同时改稿。** 例如你改摘要中的数值，AI 在后台修改结论。等 AI 保存后直接按 `Ctrl+S`，TeXPin 以开始编辑时的源码为基准，合并你的草稿和最新文件。AI 在写回前又保存一次时，TeXPin 会重新核对。推送和编译期间仍可输入，刚输入的内容会作为下一批草稿保留。
+**Check the active chat before using Antigravity.** When its native instant-send commands are available, the right arrow sends the source reference and message immediately. Open the intended chat and clear any unrelated draft first, or that draft may be sent too. The selected AI extension handles the material you share and any changes it makes. Review or undo those changes in the source editor.
 
-1. 双方改动互不重叠时自动合并。双方改成同一内容时只保留一份。
-2. 同一处改成不同内容时，按原稿行号和上下文核对双方文本，逐处选「采用我的修改」「采用最新源码」或「采用手动合并」，确认后点「合并并推送」。点「稍后处理」保留本地草稿，不覆盖磁盘文件。
-3. 若 VS Code 源码编辑器本身有未保存的改动，请先保存该编辑器，再回富文本推送。文件持续变化时也可等写入停下再推送。两种情况下都可继续编辑。离开或重载窗口前，请确认草稿已推送。
-4. 写回成功与编译成功是两件事。编译失败请看日志修正 LaTeX，避免重复提交已经写回的修订。
+**Customize shortcuts.** Configure the shortcuts for asking, saving notes and switching views. Enable the AI assistants you use. **Auto** selects each extension's native source command. To use an existing keybinding, click its field and press the combination. Press `Backspace` in the field and click **Save** to return to Auto.
 
-## 论文修改历史与窗口接续
+## Edit the manuscript
 
-- 在论文主文件旁的 **TeXPin** 目录（首次附到对话框时自动创建）内保存 **history-001.md** 等历史卷。「附到对话框」会登记本批归档票据并在批注末尾附上归档要求；若交接失败会自动撤销票据。AI 保存实际源码改动后，将前后 diff 与完成回执 `<!-- texpin-done:<ticket>:1-30 -->`（支持逗号分隔、区间或分轮补写）写进历史。单卷约 500 行，单批不拆。
-- 写入归档回执后，已打开的 TeXPin 会自动检测回执、刷新 PDF 并仅清理有归档标记且未被用户再次编辑的批注（若用户正在输入批注，则等输入结束后再自动更新）。后来新增、编辑过或未处理的批注会保留。没有标记时，不会从源码变化猜测需要清理哪些批注。
-- 刷新 PDF 时，未处理批注按原选中文字和上下文匹配当前源码，再用 SyncTeX 恢复标记位置。找不到可靠匹配的批注保留在列表中，提示重新定位。旧 PDF 的矩形不直接用于新 PDF。
-- 新窗口接续先等待旧窗口保存后交接。旧窗口已关闭或停止响应时，新窗口从已保存的批注和论文恢复。VS Code 中还未保存的源码仍留在原编辑器。
+Use **Rich Text** to edit paragraphs, equations and citations. Check the tracked changes, then click **Apply edits** or press `Ctrl+S` to write them to the main file and rebuild the PDF. For custom macros and complex environments, double-right-click to work in the source editor.
 
-## 依赖
+**Equations and figures.** Inline math scales with the paragraph. Display equations and images keep their size. Use **Edit equation** and **Hide source** to switch between the typeset result and its TeX. Press `Ctrl+M` to insert inline math. Figure cards preview PDF figures as well as images. Replacing a file under the same name refreshes the thumbnail. For a missing figure, check its path and the main file's `\graphicspath`.
 
-日常编译和预览只需要 Windows x64 版 VS Code、Python 3.10+、本机 TeX 工具链（推荐 latexmk）和 SyncTeX。SumatraPDF、LaTeX Workshop、Codex、Antigravity 只用于各自对应的外部入口，不是 PDF 预览或编辑的前置依赖。现有 LaTeX Workshop 外部查看器仍可使用随包的 `texpin-viewer.py`，参数为 `code.cmd` 路径、URI scheme 和 `%PDF%`，并保留原 SumatraPDF 参数。
+**Review one change at a time.** Click the change count to open **Pending changes**. Click an entry to locate it or **Revert** to undo that change and keep all later edits. Page 5 of the tutorial provides a practice paragraph.
 
-如果此前安装的 TeXPin 发行者不同，VS Code 会把本版识别为独立扩展。请先保存修订并处理待办批注，再禁用旧扩展。两者的本地存储相互独立，未处理批注和偏好设置不会自动迁移。工程中的修改历史仍保存在主文件旁的 `TeXPin/` 目录中。
+- **All** numbers edits within each paragraph, starting at 1. A replacement has one number. For example, `② −4 +6` means the second change deletes four characters and adds six. Click a number in the text for the details or the number below to jump back. Each row has its own **Revert** button.
+- Letters, punctuation and spaces count as visible characters. An inline equation or citation counts as one unit. `Aa` marks formatting changes and `¶` marks merged paragraphs. Where edits are dense, hover over the number to see the counts.
+- **Simple** keeps the numbers and highlights additions. Click a number to expand the details. **Clean** hides markup. All three views let you keep editing. Revision marks stay out of the `.tex` file.
 
-## 源码和打包
+**Add or merge paragraphs.** Hover in the gap between headings, figures, tables, equations or lists and click **+**. The paragraph goes outside the surrounding environment and its labels. Empty new paragraphs are omitted when saving.
 
-- [src/extension/](../src/extension/) 连接 VS Code 与 AI 客户端。[src/server/](../src/server/) 提供本机服务、编译、SyncTeX、批注存储和交接。
-- [src/webview/](../src/webview/) 负责预览、导航、对照和批注。[editor/](../src/webview/editor/) 负责 LaTeX 解析、选区、富文本、修订显示与合并。
-- `vendor` 包含从各开源库发行包直接取得的 PDF.js（Apache-2.0）、KaTeX（MIT）、Marked（MIT）和 DOMPurify（Apache-2.0 或 MPL-2.0），保留原许可证。PDF.js 的 API 与 worker 仅增加了获取 MediaBox 的本地适配，供 SyncTeX 使用；没有打包其他编辑器插件的实现。
-- 重新准备浏览器资源可运行 `py -3 -B scripts/vendor-assets.py`，它校验固定版本的 SHA-512。打包可运行 `npx @vscode/vsce@4.1.1 package --no-dependencies --target win32-x64 --skip-license`。已安装的 TeXPin 在运行时不会下载这些浏览器资源。
+- Press `Enter` at the end of a heading or caption to insert below it, or at the start to insert above.
+- Click **＋ Paragraph** or press `Ctrl+Enter` to insert below. Hold `Shift` while clicking, or press `Ctrl+Shift+Enter`, to insert above.
+- In body text, `Enter` splits a paragraph. `Backspace` at the start or `Delete` at the end joins paragraphs. Either key removes a new empty paragraph. Use `Ctrl+Z` to undo and `Ctrl+Y` to redo.
+- Select across adjacent paragraphs to replace, delete or paste text. Split the edit if it crosses a heading, figure, table or equation.
+
+**Format TeX** puts each sentence of body text on its own line and leaves a blank line between paragraphs. It preserves the preamble, equation environments, figures, tables and comments, writes the result through VS Code and refreshes the PDF. Short lines help SyncTeX locate individual sentences.
+
+## Working on the same file
+
+Suppose you update a value in the abstract while an assistant revises the conclusion. After the assistant saves, press `Ctrl+S` in Rich Text. TeXPin compares your draft and the latest file against the source you started with. If the file changes again before the write, TeXPin checks it again. You can type while the file is saved and compiled. New input stays in the next draft.
+
+1. Independent edits merge automatically. Identical edits appear once.
+2. For a conflict, check the original line and surrounding text. Choose **Use my edits**, **Use latest source** or **Use manual merge** for each conflict. Click **Merge and apply** to finish. **Decide later** preserves the entire draft and leaves the file untouched.
+3. If the VS Code source editor has unsaved changes, save them first. If another process is still writing the file, wait for it to finish. You can keep working on your draft in either case. Apply your changes before closing or reloading the window.
+4. A file can save successfully even if compilation fails. Check the build log and fix the LaTeX before attempting another build. Avoid applying changes that have already been written.
+
+After editing in VS Code, save the source and click **Refresh PDF**. TeXPin builds in a separate directory and leaves the project's existing PDF intact. If the log points to a truncated temporary `.aux` record, TeXPin rebuilds the affected auxiliary file, retries once and records the result in the log.
+
+## Review history and switching windows
+
+- On the first batch handoff, TeXPin creates a `TeXPin/` folder beside the main file. **Attach to chat** registers a batch ID and appends archive instructions to the notes. If the handoff fails, the registration is canceled.
+- After saving the changes, the assistant should append the actual unified diff and an acknowledgment such as `<!-- texpin-done:<ticket>:1-30 -->` to `history-001.md` or the next volume. The marker accepts lists, ranges and later acknowledgments. A volume holds about 500 lines. A single batch stays together.
+- When the preview detects the acknowledgment, it refreshes the PDF and clears only the acknowledged notes you have not edited since. If you are typing a note, the refresh waits. New, edited or unresolved notes stay in the list. Without a marker, a source change alone clears nothing.
+- On refresh, TeXPin matches outstanding notes to the current text and context, then uses SyncTeX to place them on the new PDF. Notes without a reliable match stay in the list for manual reanchoring. Old PDF rectangles are discarded.
+- When another window takes over, it waits for the previous preview to save. If that preview has closed or stopped responding, the new one restores the saved notes and paper. Unsaved VS Code changes stay in the original editor.
+
+## Requirements and upgrades
+
+For local work, use Windows x64, desktop VS Code 1.116 or later in the 1.x series, Python 3.10+, a TeX distribution and SyncTeX. We recommend `latexmk`. SumatraPDF, LaTeX Workshop and AI extensions are optional. An existing LaTeX Workshop external viewer configuration can call `texpin-viewer.py` with the path to `code.cmd`, the URI scheme and `%PDF%`, keeping the existing SumatraPDF arguments.
+
+VS Code treats an extension from a different publisher as a separate installation. Save your edits and finish outstanding notes before disabling the old extension. Its local notes and settings do not migrate automatically. The project history remains in `TeXPin/` beside the main file.
+
+## Source and packaging
+
+- [src/extension/](../src/extension/) connects VS Code and the AI assistants. [src/server/](../src/server/) handles local builds, SyncTeX, notes and handoff.
+- [src/webview/](../src/webview/) contains the preview, navigation, comparison and annotation UI. [editor/](../src/webview/editor/) implements LaTeX parsing, selection, rich text, revision tracking and merges.
+- The packaged `vendor/` directory includes PDF.js (Apache-2.0), KaTeX (MIT), Marked (MIT) and DOMPurify (Apache-2.0 or MPL-2.0), with their licenses. A small adaptation to the PDF.js API and worker exposes MediaBox coordinates for SyncTeX.
+- Run `py -3 -B scripts/vendor-assets.py` to prepare pinned assets and verify their SHA-512 digests. Package with `npx @vscode/vsce@4.1.1 package --no-dependencies --target win32-x64 --skip-license`. The installed extension uses local browser assets at runtime.

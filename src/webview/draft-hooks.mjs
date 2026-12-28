@@ -1,3 +1,4 @@
+import {bindUI} from './i18n.mjs';
 
 import {rectLocation} from './selection.mjs';
 
@@ -237,7 +238,8 @@ export function mountNotes({locate,changed}) {
         while(existingRows.some(old=>Math.abs(old-py)<24))py+=24;
         existingRows.push(py);placed.set(item.page,existingRows);
         const pin=get(row.id+':pin',view,'button','pdf-comment-pin');
-        pin.type='button';pin.textContent=String(row.id);pin.title='批注 '+row.id;pin.setAttribute('aria-label',pin.title);
+        pin.type='button';pin.textContent=String(row.id);const label=['批注 '+row.id,'Note '+row.id];
+        bindUI(pin,label,'title');bindUI(pin,label,'aria-label');
         Object.assign(pin.style,{left:Math.min(view.div.clientWidth-28,Math.max(4,x-28))+'px',top:py+'px'});
         pin.onclick=()=>globalThis.paperPdfShowNote?.(row.id);
         pinned=true;
