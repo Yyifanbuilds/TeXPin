@@ -19,7 +19,7 @@ const HEADING_LEVEL = {part: 1, chapter: 1, section: 1, subsection: 2, subsubsec
 const INPUT_RE = /^\\(input|include|subfile)\s*\{([^}]+)\}/;
 const BIB_REF_RE = /^\\(bibliography|printbibliography)\b/;
 const BODY_META_CMD_RE = /^\\(title|subtitle|author|affil|address|institute|affiliation|ead|email|cortext|tnotetext|fntext|date|keywords|keyword|abstract)(\*?)(?=\s*(?:\[|\{))/;
-const STANDALONE_SIZE_LAYOUT_RE = /^\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|noindent|centering|raggedbottom|raggedright|raggedleft|sloppy|fussy|onecolumn|twocolumn|singlespacing|onehalfspacing|doublespacing|begingroup|endgroup)\s*$/;
+const STANDALONE_SIZE_LAYOUT_RE = /^(?:\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|noindent|centering|raggedbottom|raggedright|raggedleft|sloppy|fussy|onecolumn|twocolumn|singlespacing|onehalfspacing|doublespacing|begingroup|endgroup)\s*)+$/;
 const STRUCTURAL_STANDALONE_RE = /^\\(?:maketitle|tableofcontents|listoffigures|listoftables|appendix|FloatBarrier|clearpage|cleardoublepage|newpage|pagebreak|smallskip|medskip|bigskip|vspace|hspace|label|setlength|setcounter|renewcommand|newcommand|providecommand|def|captionsetup|bibliographystyle|journal|abstracttitle|keywordtitle)\b/;
 const SUBTLE_STRUCTURAL_RE = /^\\(?:maketitle|FloatBarrier|clearpage|cleardoublepage|newpage|pagebreak|noindent|smallskip|medskip|bigskip|vspace|hspace|label|setlength|setcounter|captionsetup|centering|bibliographystyle|journal|abstracttitle|keywordtitle|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|raggedbottom|raggedright|raggedleft|sloppy|fussy|onecolumn|twocolumn|singlespacing|onehalfspacing|doublespacing|begingroup|endgroup|appendix)\b/;
 // Match balanced `{...}` starting at `openIdx` (where source[openIdx] === '{').
@@ -114,7 +114,7 @@ function extractCommandArg(source, from, to, cmdName) {
 
 function extractAllGraphics(raw) {
   const results = [];
-  const re = /\\includegraphics\s*(?:\[([^\]]*)\])?\s*\{([^}]+)\}/g;
+  const re = /\\includegraphics\*?\s*(?:\[([^\]]*)\])?\s*\{([^}]+)\}/g;
   for (const m of raw.matchAll(re)) {
     const lineStart = raw.lastIndexOf('\n', m.index) + 1;
     if (findUnescapedPercent(raw.slice(lineStart, m.index)) >= 0) continue;
@@ -126,6 +126,66 @@ function extractAllGraphics(raw) {
 function extractLabel(raw) {
   const m = /\\label\s*\{([^}]+)\}/.exec(raw);
   return m ? m[1].trim() : '';
+}
+
+// Read literal definitions only. Keep templates separate from source ranges:
+// a rendered caption must still edit the caller's argument, never the definition.
+export function parseRichDefinitions(source) {
+  const math = {'\\bm': '\\boldsymbol'};
+  const floats = new Map(), refs = new Map();
+  const pre = [];
+  for (const line of source.split('\n')) {
+    const code = beforeComment(line);
+    if (/\\begin\s*\{document\}/.test(code)) break;
+    pre.push(code);
+  }
+  const text = pre.join('\n');
+  const declaration = /\\(newcommand|renewcommand|providecommand|DeclareMathOperator|newenvironment|renewenvironment|def)(\*?)\s*(?:\{\s*(\\?[a-zA-Z@]+)\s*\}|(\\[a-zA-Z@]+))\s*(?:\[\s*([0-9])\s*\]\s*|((?:#[1-9])+)\s*)?\{/g;
+  for (let m; (m = declaration.exec(text));) {
+    const start = declaration.lastIndex;
+    const close = findBalancedBrace(text, start - 1);
+    if (close < 0) continue;
+    declaration.lastIndex = close + 1;
+    const name = m[3] || m[4];
+    const count = Number(m[5] || 0) || (m[6]?.length || 0) / 2;
+    const body = text.slice(start, close).trim();
+    const environment = m[1].endsWith('environment');
+    const float = /\\begin\s*\{(figure\*?|table\*?|wrapfigure|SCfigure)\}/.exec(body);
+    if (float || /\\includegraphics\b/.test(body)) {
+      const kind = float?.[1].startsWith('table') ? 'table' : 'figure';
+      const cap = extractCommandArg(body, 0, body.length, 'caption');
+      const captionArg = /^#([1-9])$/.exec(cap?.inner.trim() || '');
+      floats.set(name, {kind, count, body, captionIndex: captionArg ? Number(captionArg[1]) - 1 : -1});
+    } else if (!environment && name.startsWith('\\')) {
+      const ref = /^([^\\{}#]*)\\(ref|eqref|autoref|pageref)\s*\{([^{}]*#1[^{}]*)\}$/.exec(body);
+      if (ref && count === 1) {
+        refs.set(name.slice(1), {prefix: ref[1].replace(/~/g, '\u00a0'), kind: ref[2], key: ref[3]});
+      } else if (m[1] === 'DeclareMathOperator') {
+        math[name] = '\\operatorname' + m[2] + '{' + body + '}';
+      } else if (m[1] !== 'providecommand' || !Object.hasOwn(math, name)) {
+        // KaTeX infers argument count from consecutive #1, #2, ... placeholders.
+        if (!count || body.includes('#' + count)) math[name] = body;
+      }
+    }
+  }
+  return {math, floats, refs};
+}
+
+function readFloatCall(text, pos, template, limit) {
+  const args = [];
+  for (let n = 0; n < template.count; n++) {
+    while (pos < limit && /\s/.test(text[pos])) pos++;
+    const close = findBalancedBrace(text, pos);
+    if (close < 0 || close >= limit) return null;
+    args.push({innerStart: pos + 1, innerEnd: close, inner: text.slice(pos + 1, close)});
+    pos = close + 1;
+  }
+  // Substitute only in the path and label templates, not recursively in prose.
+  const fill = value => value.replace(/#([1-9])/g, (match, n) => args[n - 1]?.inner ?? match);
+  const images = extractAllGraphics(template.body).map(img => ({
+    path: fill(img.path), options: fill(img.options),
+  }));
+  return {end: pos, images, label: fill(extractLabel(template.body)), caption: args[template.captionIndex] || null};
 }
 
 // Parse simple tabular / tabularx / longtable body into preview rows for visual display.
@@ -150,6 +210,9 @@ export function parseTablePreview(raw) {
   if (endIdx < pos) return null;
   let body = raw.slice(pos, endIdx);
   body = body.split('\n').map(beforeComment).join('\n');
+  const headEnd = body.search(/\\(?:midrule|endfirsthead|endhead)\b/);
+  const hasHeader = /\\(?:toprule|midrule|hline|endhead|endfirsthead)\b/.test(body);
+  const headerRows = headEnd >= 0 ? (body.slice(0, headEnd).match(/\\\\/g) || []).length : 0;
   // Strip longtable header/footer control macros
   body = body.replace(/\\(?:endfirsthead|endhead|endfoot|endlastfoot|hline|toprule|midrule|bottomrule|cline\{[^}]*\}|cmidrule(?:\([^)]*\))?\{[^}]*\}|addlinespace(?:\[[^\]]*\])?|caption\*?\{[^}]*\})/g, '');
 
@@ -193,8 +256,7 @@ export function parseTablePreview(raw) {
     cells.push(cell.trim());
     if (cells.some(c => c)) rows.push(cells);
   }
-  const hasHeader = /\\(?:toprule|midrule|hline|endhead|endfirsthead)\b/.test(raw);
-  return rows.length ? {rows, hasHeader} : null;
+  return rows.length ? {rows, hasHeader, headerRows: headerRows || Number(hasHeader)} : null;
 }
 
 function parseEnumerateLabel(source, start) {
@@ -352,7 +414,7 @@ function parseListItems(source, bodyStart, bodyEnd) {
   return items;
 }
 
-export function parseLatexBlocks(source) {
+export function parseLatexBlocks(source, definitions = parseRichDefinitions(String(source || ''))) {
   const text = String(source || '').replace(/\r\n?/g, '\n');
   const lines = lineOffsets(text);
   const blocks = [];
@@ -653,6 +715,31 @@ export function parseLatexBlocks(source) {
       }
     }
 
+    // Standalone graphics and author-defined figure commands, including
+    // multi-line calls with nested braces in their captions.
+    const command = /^\\[a-zA-Z@]+/.exec(code)?.[0];
+    const template = definitions.floats.get(command);
+    if (template || command === '\\includegraphics') {
+      const start = line.start + line.text.indexOf(command);
+      const call = template
+        ? readFloatCall(text, start + command.length, template, bodyEndOffset)
+        : extractCommandArg(text, start, bodyEndOffset, 'includegraphics');
+      const end = call?.end ?? call?.cmdEnd;
+      if (end && (template || call.cmdStart === start)) {
+        flushProse();
+        const raw = text.slice(start, end);
+        pushBlock({
+          kind: template?.kind || 'figure', env: command.slice(1), start, end, raw,
+          label: call.label || '', images: call.images || extractAllGraphics(raw),
+          caption: call.caption || null,
+        });
+        i = lineIndexForOffset(end - 1);
+        if (beforeComment(text.slice(end, lines[i].end)).trim()) resume = end;
+        else i++;
+        continue;
+      }
+    }
+
     // \begin{env} (including \noindent\begin{tabularx})
     const beginM = /^(?:\\noindent\s*)?\\begin\s*\{([^}]+)\}/.exec(code);
     if (beginM) {
@@ -669,7 +756,17 @@ export function parseLatexBlocks(source) {
         flushProse();
         const blockEnd = finishDisplay(endOff);
         const raw = text.slice(line.start, blockEnd);
-        if (DISPLAY_MATH_ENVS.has(env)) {
+        const wrapper = definitions.floats.get(env);
+        const call = wrapper && readFloatCall(text, text.indexOf('}', envPos) + 1, wrapper, endOff);
+        if (call) {
+          pushBlock({
+            kind: wrapper.kind, env, start: line.start, end: blockEnd, raw,
+            label: call.label || extractLabel(raw),
+            caption: call.caption || extractCommandArg(text, line.start, blockEnd, 'caption'),
+            images: [...call.images, ...extractAllGraphics(raw)],
+            previewRows: wrapper.kind === 'table' ? parseTablePreview(raw) : undefined,
+          });
+        } else if (DISPLAY_MATH_ENVS.has(env)) {
           pushBlock({kind: 'math', env, label: extractLabel(raw), start: line.start, end: blockEnd, raw});
         } else if (FIGURE_ENVS.has(env)) {
           const cap = extractCommandArg(text, line.start, blockEnd, 'caption');
@@ -997,6 +1094,13 @@ export function tokenizeInlineLatex(raw) {
     // \cite / \ref / \eqref
     if (ch === '\\') {
       const rest = raw.slice(i);
+      const umlaut = /^\\\"(?:\{([a-zA-Z])\}|([a-zA-Z]))/.exec(rest);
+      if (umlaut) {
+        const end = i + umlaut[0].length;
+        pushText(((umlaut[1] || umlaut[2]) + '\u0308').normalize('NFC'), end);
+        i = end;
+        continue;
+      }
       const lm = INLINE_LINK_RE.exec(rest);
       if (lm) {
         tokens.push({type: 'link', kind: lm[1], keys: lm[2].trim(), tex: lm[0]});
@@ -1020,7 +1124,20 @@ export function tokenizeInlineLatex(raw) {
           continue;
         }
       }
-      // \footnote{...} or generic command with brace args (e.g. \SI{10}{m/s}, \ce{H2O}, \url{...})
+      // Author notes are single editable units. Preserve \thanks, optional
+      // numbers and spacing, and leave any following brace group alone.
+      const note = /^\\(?:footnote|thanks)\s*(?:\[([^\]]*)\]\s*)?\{/.exec(rest);
+      if (note) {
+        const start = i + note[0].length;
+        const close = findBalancedBrace(raw, start - 1);
+        if (close >= start) {
+          tokens.push({type: 'footnote', tex: raw.slice(i, close + 1), inner: raw.slice(start, close),
+            prefix: note[0], number: note[1]});
+          i = close + 1;
+          continue;
+        }
+      }
+      // Generic command with brace args (e.g. \SI{10}{m/s}, \ce{H2O}, \url{...})
       const gm = INLINE_GENERIC_CMD_RE.exec(rest);
       if (gm) {
         const name = gm[1];
@@ -1035,11 +1152,7 @@ export function tokenizeInlineLatex(raw) {
         const tex = raw.slice(i, end);
         if (name === 'textdegree') { pushText('°', end); i = end; continue; }
         if (name === 'dots' || name === 'ldots') { pushText('…', end); i = end; continue; }
-        if (name === 'footnote' && args.length) {
-          tokens.push({type: 'footnote', tex, inner: args[0]});
-        } else {
-          tokens.push({type: 'macro', tex, name, args});
-        }
+        tokens.push({type: 'macro', tex, name, args});
         i = end;
         continue;
       }

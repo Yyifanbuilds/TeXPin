@@ -43,7 +43,7 @@
 \begin{document}
 \begin{frontmatter}
 \title{{\LARGE TeXPin 使用教程}\texorpdfstring{\\[6pt]{\large\color{muted}从 PDF 批注到 AI 辅助修订}}{：从 PDF 批注到 AI 辅助修订}}
-\author{TeXPin 0.9.1}
+\author{TeXPin 0.9.2}
 
 \begin{abstract}
 AI 可以辅助论文写作，甚至根据作者的批注接管整篇论文的修订工作。
@@ -167,7 +167,7 @@ TeXPin 在独立目录中编译预览，\textcolor{keyred}{工程中原有的 PD
 
 放大后，按住空格键并用左键拖动，可平移 PDF。松开空格键即可继续选字。
 需要反复平移时，单击工具栏中的“选字”切到“拖动”，再次单击即可切回。
-在富文本中，缩放只影响文字，公式和图片大小不变。
+在富文本中，行内公式随文字缩放，独立公式和图片保持原大小。
 
 \newpage
 \subsection{分别设置界面配色与 PDF 背景}
@@ -175,15 +175,15 @@ TeXPin 在独立目录中编译预览，\textcolor{keyred}{工程中原有的 PD
 \noindent\begin{minipage}[c]{.57\linewidth}
 \setlength{\parindent}{2em}\setlength{\parskip}{3pt plus 0.5pt}%
 单击工具栏右上角的齿轮，打开“设置”。
-图~\ref{fig:settings} 中的“配色”控制工具栏和菜单，提供五套浅色和五套深色主题。
+图~\ref{fig:settings} 中的“配色”控制工具栏和菜单，提供十套浅色和十套深色主题。
 
-“PDF 背景”单独控制纸面，可选原始 PDF、草黄色、浅绿色、黑色（反相）或深灰色（反相）。
+“PDF 背景”单独控制纸面。默认是“白色（原始）”，另有六种浅色和六种深色。
 
 选择后，当前预览随即更新。设置会自动保存，下次打开时继续使用。
 \end{minipage}\hfill%
 \begin{minipage}[c]{.39\linewidth}
 \centering
-\includegraphics[trim=1254bp 298bp 18bp 716bp,clip,width=\linewidth]{figures/settings.png}
+\includegraphics[width=\linewidth]{figures/settings.png}
 \captionsetup{hypcap=false}\captionof{figure}{设置面板中的阅读选项。}
 \label{fig:settings}
 \end{minipage}
@@ -191,7 +191,7 @@ TeXPin 在独立目录中编译预览，\textcolor{keyred}{工程中原有的 PD
 \subsection{用同一页比较四种阅读效果}
 把本文停在首页，保持缩放比例不变，依次选择图~\ref{fig:themes} 中的四种组合。
 先看顶部工具栏，再看标题和摘要所在的纸面。
-若只想让工具栏变暗，可选“午夜”，同时保留“原始 PDF”。
+若只想让工具栏变暗，可选“午夜”，同时保留“白色（原始）”。
 
 \begin{figure}[H]
 \centering
@@ -200,8 +200,8 @@ TeXPin 在独立目录中编译预览，\textcolor{keyred}{工程中原有的 PD
 \label{fig:themes}
 \end{figure}
 
-需要注意的是，深色反相会改变屏幕上图表和截图的颜色。
-核对图表颜色，或检查曲线、图例与图片的实际配色时，\textcolor{keyred}{应将“PDF 背景”切回“原始 PDF”}。
+深色纸面会改变屏幕上图表和截图的颜色。
+核对图表颜色，或检查曲线、图例与图片的实际配色时，\textcolor{keyred}{应将“PDF 背景”切回“白色（原始）”}。
 这些设置\textcolor{keyred}{只改变本机阅读时的显示效果，不会写入 \LaTeX{} 源码或导出的 PDF}。
 
 \newpage
@@ -214,7 +214,7 @@ TeXPin 在独立目录中编译预览，\textcolor{keyred}{工程中原有的 PD
 
 试着删去上一段的“直接”，再把“通读新稿”改成“检查整篇论文”。
 点击正文编号查看对应明细，点“还原”只撤回这一处。
-“简洁”收起明细，保留编号。
+“简洁”收起明细，保留编号。点击工具栏的修订计数，还可从列表中定位和还原较早的修改。
 
 在标题末尾按 \texttt{Enter}，或点标题与图片之间出现的“+”，即可插入自然段。
 图表、公式和列表之间也能这样操作。
@@ -427,14 +427,14 @@ AI 按要求记录本批改动并写入完成回执后，\textcolor{keyred}{TeXP
 \section{安装与首次使用}
 \label{sec:install}
 \subsection{准备本地环境}
-本文对应 TeXPin 0.9.1，适用于 Windows x64 上的桌面版 VS Code。
+本文对应 TeXPin 0.9.2，适用于 Windows x64 上的桌面版 VS Code。
 请在本机打开工程，使用 VS Code 1.116 或更高的 1.x 版本、Python 3.10 或更高版本，以及带有 SyncTeX 的 \TeX{} 发行版。
 本文采用 XeLaTeX 编译，需要安装 \texttt{ctex} 和 \texttt{elsarticle} 等宏包。
 从零安装时，可将\href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/INSTALL_WITH_AI.md}{\textcolor{keyred}{AI 安装指南}}中的红色指令交给能操作本机的 AI。
 
 \subsection{从安装包加载扩展}
-解压 \texttt{TeXPin-0.9.1-Windows-x64.zip}。
-在 VS Code 中按 \texttt{Ctrl+Shift+P}，搜索“从 VSIX 安装”\cite{vsix}，选择解压后的 \texttt{texpin-0.9.1-win32-x64.vsix}。
+解压 \texttt{TeXPin-0.9.2-Windows-x64.zip}。
+在 VS Code 中按 \texttt{Ctrl+Shift+P}，搜索“从 VSIX 安装”\cite{vsix}，选择解压后的 \texttt{texpin-0.9.2-win32-x64.vsix}。
 安装结束后运行 \texttt{Developer: Reload Window}，重新加载当前窗口。
 
 \subsection{打开本文并检查功能}
@@ -465,7 +465,7 @@ Overleaf. \href{https://docs.overleaf.com/collaborating/commenting}{Commenting}.
 \bibitem{workshop}
 James Yu et al. \href{https://github.com/James-Yu/LaTeX-Workshop/wiki/View}{Viewing \& SyncTeX}. LaTeX Workshop Wiki.
 \bibitem{texpin}
-TeXPin. \href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/USAGE.md}{使用与论文修改历史}. VS Code 扩展 0.9.1.
+TeXPin. \href{https://github.com/Yyifanbuilds/TeXPin/blob/main/docs/USAGE.md}{使用与论文修改历史}. VS Code 扩展 0.9.2.
 \bibitem{elsarticle}
 Elsevier. \href{https://ctan.org/pkg/elsarticle}{elsarticle: Class for articles for submission to Elsevier journals}. CTAN.
 \bibitem{codex}

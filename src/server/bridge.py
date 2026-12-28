@@ -12,6 +12,7 @@ import secrets
 import sqlite3
 import zlib
 from contextlib import closing
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sys
 import shutil
@@ -19,7 +20,7 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from texpin_project import MAX_SOURCE, Project, SOURCES, project_source, snapshot
+from texpin_project import MAX_SOURCE, Project, SOURCES, file_stamp, project_source, snapshot, tex_body
 
 SERVER = Path(__file__).resolve().parent
 ROOT = SERVER.parents[1]
@@ -937,10 +938,59 @@ MIME = {".html": "text/html; charset=utf-8", ".mjs": "text/javascript; charset=u
         ".pdf": "application/pdf", ".svg": "image/svg+xml", ".png": "image/png",
         ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
         ".wasm": "application/wasm", ".woff2": "font/woff2", ".json": "application/json; charset=utf-8"}
-IMAGES = {".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"}
+IMAGES = (".pdf", ".png", ".svg", ".jpg", ".jpeg", ".webp", ".gif")
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
+
+
+@lru_cache(maxsize=8)
+def graphics_dirs(main, stamp):
+    """Literal graphicx search paths from this version of the local main file."""
+    if main.suffix.lower() != ".tex":
+        return ()
+    source = tex_body(snapshot(main)["source"])
+    groups = re.findall(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})*)\s*\}", source)
+    if not groups:
+        return ()
+    root = main.parent
+    directories = []
+    for entry in re.findall(r"\{([^{}]*)\}", groups[-1]):
+        name = entry.strip().strip('"')
+        path = Path(name)
+        if not name or path.anchor or any(c in name for c in "\\#:\0"):
+            continue
+        # Permit a declared sibling such as ../figures/, never the parent
+        # itself or a wider tree. Don't alter source, sync or write permissions.
+        parts = path.parts
+        if ".." in parts[1:] or (parts and parts[0] == ".." and len(parts) == 1):
+            continue
+        directory = (root / path).resolve()
+        if directory == root or directory == root.parent or not directory.is_relative_to(root.parent):
+            continue
+        if directory != Path(os.path.abspath(root / path)):
+            continue  # no junction or symlink redirection into another directory
+        directories.append(directory)
+    return tuple(directories)
+
+
+def image_resource(main, value):
+    value = value.strip().strip('"')
+    if not value or "\0" in value or value.startswith(("//", "\\\\")):
+        raise FileNotFoundError
+    path = Path(value)
+    if path.suffix and path.suffix.lower() not in IMAGES:
+        raise FileNotFoundError
+    suffixes = ("",) if path.suffix else IMAGES
+    if not path.suffix and main.suffix.lower() != ".tex":
+        suffixes = IMAGES[1:]  # Markdown uses <img>, which cannot display PDF.
+    for base in (main.parent, *graphics_dirs(main, file_stamp(main))):
+        for suffix in suffixes:
+            try:
+                return project_source(base, value + suffix, IMAGES)
+            except (OSError, ValueError):
+                continue
+    raise FileNotFoundError
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -1106,19 +1156,7 @@ def bind(args):
                     return self.send_file(self.server.project.pdf(revision))
                 if route == "/resource":
                     value = parse_qs(request.query).get("path", [""])[0]
-                    file = None
-                    candidates = [value]
-                    if value and not Path(value).suffix:
-                        candidates.extend(value + ext for ext in (".png", ".svg", ".jpg", ".jpeg", ".webp", ".pdf"))
-                    for cand in candidates:
-                        try:
-                            file = project_source(self.server.project_root, str(self.server.main_file.parent / cand), IMAGES)
-                            break
-                        except (ValueError, FileNotFoundError):
-                            continue
-                    if file is None:
-                        raise FileNotFoundError
-                    return self.send_file(file)
+                    return self.send_file(image_resource(self.server.main_file, value))
                 if route.startswith(PREFIX):
                     name = route[len(PREFIX):]
                     if name in SHELL and name != "index.html":

@@ -1,4 +1,4 @@
-/* TeXPin Unified Design System — 5 Light & 5 Dark Curated Themes */
+/* TeXPin workspace palettes */
 
 :root {
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', system-ui, -apple-system, sans-serif;
@@ -297,12 +297,6 @@ body[data-color="dark"] {
   --rev-del-bg: rgba(255, 107, 99, 0.11);
   --rev-border: rgba(255, 107, 99, 0.44);
   --rev-line: rgba(255, 107, 99, 0.88);
-  --pin-bg: #423315;
-  --pin-border: #d97706;
-  --pin-fg: #fde68a;
-  --note-hl: rgba(250, 204, 21, 0.28);
-  --box-hl: rgba(96, 165, 250, 0.22);
-  --box-border: rgba(96, 165, 250, 0.56);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
   --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.52), 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -564,6 +558,111 @@ body[data-theme="forest"] {
   --handle-grip: #5b776e;
 }
 
+/* Paired paper and interface colors. The two preferences remain independent. */
+body[data-theme="day-celadon"] {
+  --panel: #dcece8; --surface: #fbfefb; --text: #152f30;
+  --accent: #006b64; --detail: #ad773e;
+}
+body[data-theme="day-delft"] {
+  --panel: #dfe9f7; --surface: #fcfdff; --text: #172841;
+  --accent: #2052a5; --detail: #278993;
+}
+body[data-theme="day-wisteria"] {
+  --panel: #e9e4f4; --surface: #fefcff; --text: #2c2241;
+  --accent: #69419b; --detail: #a86384;
+}
+body[data-theme="day-apricot"] {
+  --panel: #f3e5d3; --surface: #fffdf6; --text: #372822;
+  --accent: #934518; --detail: #477669;
+}
+body[data-theme="day-camellia"] {
+  --panel: #f3e3e7; --surface: #fffafb; --text: #392231;
+  --accent: #992f58; --detail: #8966a9;
+}
+body[data-theme="night-fjord"] {
+  --panel: #0a1926; --surface: #14293b; --text: #e4f4ff;
+  --accent: #78d5fb; --detail: #8da7ff;
+}
+body[data-theme="night-iris"] {
+  --panel: #171427; --surface: #25213a; --text: #f2eeff;
+  --accent: #c6affe; --detail: #81c8e4;
+}
+body[data-theme="night-aurum"] {
+  --panel: #151514; --surface: #262523; --text: #fbf2df;
+  --accent: #f1c373; --detail: #da966c;
+}
+body[data-theme="night-aurora"] {
+  --panel: #091e1b; --surface: #142e2b; --text: #e1f6ec;
+  --accent: #76e2c0; --detail: #b0c779;
+}
+body[data-theme="night-merlot"] {
+  --panel: #24141e; --surface: #37232f; --text: #ffedf0;
+  --accent: #ffaec2; --detail: #eab181;
+}
+
+/* Only the selected palette supplies the workspace, type, controls and dials. */
+body:is([data-theme^="day-"], [data-theme^="night-"]) {
+  --bg: var(--surface);
+  --bar: color-mix(in srgb, var(--surface) 78%, var(--panel));
+  --surface-2: color-mix(in srgb, var(--surface), var(--text) 5%);
+  --hover: color-mix(in srgb, var(--surface), var(--accent) 12%);
+  --border: color-mix(in srgb, var(--surface), var(--text) 20%);
+  --border-subtle: color-mix(in srgb, var(--surface), var(--text) 11%);
+  --text-secondary: color-mix(in srgb, var(--text) 84%, var(--surface));
+  --muted: color-mix(in srgb, var(--text) 72%, var(--surface));
+  --icon: var(--text-secondary);
+  --icon-hover: var(--text);
+  --icon-active: var(--accent-ink);
+  --accent-ink: color-mix(in srgb, var(--accent) 80%, var(--text));
+  --accent-hover: var(--accent-ink);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --accent-border: color-mix(in srgb, var(--accent) 36%, var(--surface));
+  --primary-bg: var(--accent);
+  --primary-hover: var(--accent-hover);
+  --primary-fg: var(--quick-foreground);
+  --primary-sep: color-mix(in srgb, var(--primary-fg) 32%, transparent);
+  --quick-accent: var(--accent);
+  --status-busy: var(--accent-ink);
+  --rev-bg: color-mix(in srgb, var(--rev-color) 10%, transparent);
+  --rev-del-bg: color-mix(in srgb, var(--rev-color) 7%, transparent);
+  --rev-border: color-mix(in srgb, var(--rev-color) 44%, transparent);
+  --rev-line: color-mix(in srgb, var(--rev-color) 82%, transparent);
+
+  --dial-bg: var(--surface);
+  --dial-bg-solid: var(--surface);
+  --dial-border: var(--border);
+  --dial-shadow: var(--shadow-lg);
+  --dial-track: var(--border);
+  --dial-track-active: var(--accent);
+  --dial-node-bg: var(--surface);
+  --dial-node-border: var(--muted);
+  --dial-node-fg: var(--text-secondary);
+  --dial-node-active-bg: var(--accent);
+  --dial-node-active-fg: var(--quick-foreground);
+  --dial-tick: var(--accent-border);
+  --dial-tick-major: var(--muted);
+  --dial-item-bg: var(--surface-2);
+  --dial-item-border: var(--border-subtle);
+  --handle-bg: var(--surface);
+  --handle-border: var(--border);
+  --handle-fg: var(--text);
+  --handle-muted: var(--muted);
+  --handle-grip: var(--accent);
+}
+body[data-theme^="day-"] {
+  --status-ready: #167653;
+  --status-error: #ae273b;
+  --rev-color: #b5253b;
+  --rev-ink: #9f1e34;
+}
+body[data-theme^="night-"] {
+  --quick-foreground: var(--panel);
+  --status-ready: #71dfb0;
+  --status-error: #ff9d96;
+  --rev-color: #ff938a;
+  --rev-ink: #ffaaa2;
+}
+
 /* Base Reset & Global Controls */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -586,6 +685,18 @@ button:disabled { opacity: 0.45; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent); outline-offset: -1px;
 }
+input, textarea, [contenteditable="true"] { caret-color: var(--accent-ink); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+@media (forced-colors: none) {
+  :is(input, textarea, .rich-sheet, #markdown-preview)::selection {
+    background: var(--accent-ink); color: var(--surface);
+  }
+}
+/* Avoid fading text through its new background while changing palettes. */
+body:has(#theme:focus) :is(#app-toolbar button, #app-toolbar button svg, #rich-editor button,
+  #rich-editor .rich-block, #rich-editor .rich-chip, #paperpdf-notes button, #settings-save) {
+  transition-duration: 0s;
+}
 button svg {
   fill: none; stroke: currentColor; stroke-width: 1.65;
   stroke-linecap: round; stroke-linejoin: round; flex: none;
@@ -596,12 +707,14 @@ button svg {
    ================================================================ */
 #app-toolbar {
   flex: 0 0 auto;
-  height: var(--toolbar-h);
-  padding: 0 12px;
+  min-height: var(--toolbar-h);
+  padding: 7px 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  background: var(--bar);
+  gap: 6px 8px;
+  background: linear-gradient(108deg, color-mix(in srgb, var(--accent) 4%, var(--bar)),
+    var(--bar) 34%, var(--bar) 75%, color-mix(in srgb, var(--detail, var(--accent)) 4%, var(--bar)));
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
   overflow-x: auto;
@@ -616,9 +729,12 @@ button svg {
   align-items: center;
   gap: 7px;
   flex: none;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
+.toolbar-right { margin-inline-start: auto; }
 .toolbar-center {
-  flex: 1 1 56px;
+  flex: 1 1 114px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -629,9 +745,9 @@ button svg {
 }
 .toolbar-sep {
   width: 1px;
-  height: 18px;
-  background: var(--border-subtle);
-  margin-inline: 2px;
+  height: 21px;
+  background: var(--border);
+  margin-inline: 3px;
   flex: none;
 }
 .toolbar-icon-group,
@@ -684,7 +800,7 @@ button svg {
 @keyframes texpin-spin { to { transform: rotate(360deg); } }
 
 /* Left Zone: Ghost Icon & Document Action Buttons (Clean, borderless by default) */
-#toolbar-left button:not(.compile-group button),
+#toolbar-left :where(button:not(.compile-group button)),
 #toolbar-system button {
   height: 34px;
   border: 1px solid transparent;
@@ -699,18 +815,18 @@ button svg {
   font-size: 14px;
   font-weight: 500;
 }
-#toolbar-left button:not(.compile-group button) svg,
+#toolbar-left :where(button:not(.compile-group button)) svg,
 #toolbar-system button svg {
   width: 17px;
   height: 17px;
   color: var(--icon);
   transition: color 0.14s ease;
 }
-#toolbar-left button:not(.compile-group button):hover:not(:disabled),
+#toolbar-left :where(button:not(.compile-group button)):hover:not(:disabled),
 #toolbar-system button:hover:not(:disabled) {
   background: var(--hover);
 }
-#toolbar-left button:not(.compile-group button):hover:not(:disabled) svg,
+#toolbar-left :where(button:not(.compile-group button)):hover:not(:disabled) svg,
 #toolbar-system button:hover:not(:disabled) svg {
   color: var(--icon-hover);
 }
@@ -742,6 +858,7 @@ button svg {
   border-color: var(--accent);
   color: var(--quick-foreground);
 }
+#toolbar-actions .paperpdf-push-btn:not(:disabled):hover svg { color: inherit; }
 
 /* Center Status */
 #status {
@@ -750,7 +867,7 @@ button svg {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -924,17 +1041,46 @@ body > main {
 #preview.zoom-tool, #preview.zoom-tool .textLayer span { cursor: ew-resize; }
 #preview.box-selecting, #preview.box-selecting .textLayer span { cursor: crosshair; }
 
-/* PDF Paper Tint Modes */
-:is(#preview, #paperpdf-compare-preview)[data-paper="straw"] { --pdf-paper: #f6eed4; }
-:is(#preview, #paperpdf-compare-preview)[data-paper="green"] { --pdf-paper: #e8f3e3; }
-:is(#preview, #paperpdf-compare-preview)[data-paper="black"] { --pdf-paper: #0c0d0f; }
-:is(#preview, #paperpdf-compare-preview)[data-paper="gray"] { --pdf-paper: #22252a; }
-:is(#preview, #paperpdf-compare-preview)[data-paper]:not([data-paper="original"]) .page { background: var(--pdf-paper); }
-:is(#preview, #paperpdf-compare-preview)[data-paper="straw"] .canvasWrapper,
-:is(#preview, #paperpdf-compare-preview)[data-paper="green"] .canvasWrapper { mix-blend-mode: multiply; }
-:is(#preview, #paperpdf-compare-preview)[data-paper="black"] .canvasWrapper,
-:is(#preview, #paperpdf-compare-preview)[data-paper="gray"] .canvasWrapper {
+/* One paper swatch for the native selector and both PDF viewers. */
+[data-paper="green"], #pdf-paper:has([value="green"]:checked) { --pdf-paper: #e8f3e3; }
+[data-paper="gray"], #pdf-paper:has([value="gray"]:checked) { --pdf-paper: #22252a; }
+[data-paper="day-celadon"], #pdf-paper:has([value="day-celadon"]:checked) { --pdf-paper: #e2f3ee; }
+[data-paper="day-delft"], #pdf-paper:has([value="day-delft"]:checked) { --pdf-paper: #e7f1ff; }
+[data-paper="day-wisteria"], #pdf-paper:has([value="day-wisteria"]:checked) { --pdf-paper: #f0eafa; }
+[data-paper="day-apricot"], #pdf-paper:has([value="day-apricot"]:checked) { --pdf-paper: #fbefd9; }
+[data-paper="day-camellia"], #pdf-paper:has([value="day-camellia"]:checked) { --pdf-paper: #fae8ed; }
+[data-paper="night-fjord"], #pdf-paper:has([value="night-fjord"]:checked) { --pdf-paper: #122637; }
+[data-paper="night-iris"], #pdf-paper:has([value="night-iris"]:checked) { --pdf-paper: #242039; }
+[data-paper="night-aurum"], #pdf-paper:has([value="night-aurum"]:checked) { --pdf-paper: #25231f; }
+[data-paper="night-aurora"], #pdf-paper:has([value="night-aurora"]:checked) { --pdf-paper: #132c29; }
+[data-paper="night-merlot"], #pdf-paper:has([value="night-merlot"]:checked) { --pdf-paper: #34212c; }
+[data-paper]:not([data-paper="original"]) .page { background: var(--pdf-paper); }
+:is([data-paper="green"], [data-paper^="day-"]) .canvasWrapper {
+  mix-blend-mode: multiply;
+}
+:is([data-paper="gray"], [data-paper^="night-"]) .canvasWrapper {
   filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;
+}
+
+/* Overlay colors follow the actual page, even when the interface has the opposite polarity. */
+:is([data-paper="gray"], [data-paper^="night-"]) {
+  --pin-bg: #4a3312;
+  --pin-border: #edb651;
+  --pin-fg: #fff0b4;
+  --note-hl: rgb(255 197 42 / 30%);
+  --note-blend: screen;
+  --box-hl: rgb(98 182 255 / 22%);
+  --box-border: #82c8ff;
+  --paper-selection: rgb(101 188 255 / 36%);
+}
+@media (forced-colors: none) {
+  [data-paper] .textLayer:not(.selectionRendering) span::selection {
+    background-color: var(--paper-selection, rgb(43 120 235 / 27%));
+  }
+  [data-paper] .textLayer .highlight {
+    --highlight-bg-color: rgb(221 87 195 / 30%);
+    --highlight-selected-bg-color: rgb(33 186 143 / 40%);
+  }
 }
 
 /* Compilation Log */
@@ -964,7 +1110,12 @@ body > main {
 }
 #file-menu { width: min(216px, calc(100vw - 16px)); padding: 6px; }
 #compile-menu { width: min(286px, calc(100vw - 16px)); }
-#settings-menu { width: min(296px, calc(100vw - 16px)); }
+#settings-menu {
+  width: min(358px, calc(100vw - 16px));
+  padding: 10px;
+  background: var(--surface);
+  scrollbar-width: thin;
+}
 .toolbar-menu > button:not(#settings-save),
 .toolbar-menu > a {
   display: block; width: 100%; padding: 8px 11px;
@@ -1007,8 +1158,25 @@ body > main {
 .shortcut-setting { padding: 7px 8px; }
 .shortcut-setting label { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 5px; }
 .shortcut-setting small { padding: 0; margin-top: 5px; }
-.theme-setting { display: block; }
-.theme-setting-heading { margin-bottom: 5px; }
+#settings-menu :is(label[for], .theme-setting) { color: var(--text); font-size: 13px; }
+#settings-menu small { color: var(--text-secondary); }
+#settings-menu > label[for="pdf-paper"] {
+  margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+@media (min-width: 370px) {
+  #settings-menu > label:has(select), #settings-menu .theme-setting, #settings-menu .shortcut-setting {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 57%);
+    align-items: center; gap: 6px 10px;
+  }
+  #settings-menu .shortcut-setting label { margin: 0; }
+  #settings-menu .shortcut-setting small { grid-column: 1 / -1; margin: 0; }
+}
+#theme, #pdf-paper {
+  padding-inline-start: 32px;
+  background-image: radial-gradient(circle at 16px 50%, var(--swatch) 5px, var(--muted) 6px, transparent 6.5px);
+}
+#theme { --swatch: var(--accent); }
+#pdf-paper { --swatch: var(--pdf-paper); }
 #settings-save {
   width: calc(100% - 16px); margin: 6px 8px 2px; min-height: 32px;
   background: var(--primary-bg); color: var(--primary-fg); border-color: transparent; font-weight: 600;
@@ -1038,7 +1206,7 @@ body > main {
 /* Quick Annotation Floating Composer (Generous Size + 1.5x Readable Typography) */
 #chat-quick {
   position: fixed; inset: auto; margin: 0;
-  min-width: 420px; max-width: calc(100vw - 24px);
+  min-width: min(420px, calc(100vw - 24px)); max-width: calc(100vw - 24px);
   padding: 0; border: 1px solid var(--dial-border); border-radius: 16px;
   overflow: visible; background: var(--dial-bg); color: var(--text);
   box-shadow: var(--shadow-lg); backdrop-filter: blur(18px);
@@ -1081,8 +1249,7 @@ body > main {
 .pdf-comment-highlight, .pdf-box-highlight, .pdf-box-drag, .sync-highlight {
   position: absolute; z-index: 5; pointer-events: none; border-radius: 2px;
 }
-.pdf-comment-highlight { background: var(--note-hl); mix-blend-mode: multiply; }
-body[data-color="dark"] .pdf-comment-highlight { mix-blend-mode: screen; }
+.pdf-comment-highlight { background: var(--note-hl); mix-blend-mode: var(--note-blend, multiply); }
 .pdf-box-highlight, .pdf-box-drag, .sync-highlight {
   background: var(--box-hl); outline: 1px solid var(--box-border);
 }
@@ -1093,7 +1260,7 @@ body[data-color="dark"] .pdf-comment-highlight { mix-blend-mode: screen; }
   font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
   color: var(--pin-fg); background: var(--pin-bg); box-shadow: var(--shadow-sm);
 }
-.pdf-comment-pin:hover:not(:disabled) { filter: brightness(0.96); }
+.pdf-comment-pin:hover:not(:disabled) { background: var(--pin-bg); filter: brightness(0.96); }
 
 /* Pending Rich-Text Revision Spheres on Both Left & Right PDFs (Crimson Red Circles, Distinct from Amber Notes) */
 .pdf-edit-sphere {
@@ -1101,8 +1268,8 @@ body[data-color="dark"] .pdf-comment-highlight { mix-blend-mode: screen; }
   width: 24px; height: 24px; min-width: 24px; padding: 0;
   display: inline-grid; place-items: center;
   border-radius: 999px;
-  border: 2px solid var(--surface);
-  background: var(--rev-color);
+  border: 2px solid var(--pdf-paper);
+  background: #bc2338;
   color: #ffffff;
   font-size: 12px; font-weight: 700; line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1110,16 +1277,11 @@ body[data-color="dark"] .pdf-comment-highlight { mix-blend-mode: screen; }
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
 }
-.pdf-edit-sphere:hover {
+.pdf-edit-sphere:hover:not(:disabled) {
+  background: #a81930;
   transform: translateY(-50%) scale(1.14);
   box-shadow: 0 4px 12px rgba(217, 45, 32, 0.48), 0 0 0 2px var(--rev-border);
   filter: brightness(1.04);
-}
-body[data-color="dark"] .pdf-edit-sphere {
-  background: #f04438;
-  border-color: var(--pdf-paper, #ffffff);
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(240, 68, 56, 0.5), 0 0 0 1px rgba(255, 138, 130, 0.45);
 }
 
 #rich-save-btn[data-dirty="true"] {
@@ -1186,7 +1348,7 @@ body[data-color="dark"] .pdf-edit-sphere {
   border: 0;
   color: var(--accent-ink);
   font-weight: 600;
-  box-shadow: var(--shadow-sm);
+  box-shadow: inset 0 0 0 1px var(--accent-border), var(--shadow-sm);
 }
 
 /* ================================================================
@@ -1451,7 +1613,7 @@ body[data-color="dark"] .pdf-edit-sphere {
   border: 1px solid var(--dial-item-border);
   color: var(--text-secondary);
   font-size: 15px; font-weight: 500;
-  opacity: var(--wheel-fade, 1);
+  opacity: calc(.78 + .22 * var(--wheel-fade, 1));
   transform: translate(var(--wheel-x, 0px), calc(-50% + var(--wheel-y, 0px))) scale(var(--wheel-scale, 1));
   transform-origin: right center;
   transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -1480,7 +1642,7 @@ body[data-color="dark"] .pdf-edit-sphere {
   flex: none; min-width: 26px; text-align: center;
   padding: 2px 6px; border-radius: 6px;
   background: var(--surface); border: 1px solid var(--border-subtle);
-  color: var(--muted); font-size: 12px; font-weight: 600;
+  color: var(--text-secondary); font-size: 12px; font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .pdf-outline[data-outline-style="wheel"] .pdf-dial-tick.is-current .pdf-dial-number,
@@ -1488,7 +1650,7 @@ body[data-color="dark"] .pdf-edit-sphere {
   background: var(--surface); border-color: var(--accent-border); color: var(--accent-ink);
 }
 .pdf-outline[data-outline-style="wheel"] .pdf-dial-page {
-  flex: none; margin-left: auto; font-size: 11.5px; color: var(--muted);
+  flex: none; margin-left: auto; font-size: 11.5px; color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1504,7 +1666,7 @@ body[data-color="dark"] .pdf-edit-sphere {
   border-radius: 8px; font-size: 13.5px; font-weight: 500;
   background: var(--surface); border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  opacity: var(--wheel-fade, 1);
+  opacity: calc(.78 + .22 * var(--wheel-fade, 1));
   transform: translate(var(--wheel-x, 0px), calc(-50% + var(--wheel-y, 0px))) scale(var(--wheel-scale, 1));
   transform-origin: left center;
   transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -1569,7 +1731,7 @@ body[data-color="dark"] #pdf-zoom-dial {
 }
 .pdf-zoom-rotor { position: absolute; inset: 0; pointer-events: none; }
 .pdf-zoom-rotor span {
-  position: absolute; color: var(--muted);
+  position: absolute; color: var(--text-secondary);
   font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums;
   white-space: nowrap; translate: -50% -50%; pointer-events: none;
   transition: color 0.12s ease;
@@ -1602,13 +1764,30 @@ body[data-color="dark"] #pdf-zoom-dial {
   to { opacity: 1; transform: none; }
 }
 
-@media (max-width: 1080px) {
-  #app-toolbar { padding: 0 8px; gap: 5px; }
-  .toolbar-center { flex: 0 1 110px; }
-  #toolbar-left button:not(.compile-group button) { padding: 0 6px; }
+@media (max-width: 1535px) {
+  #app-toolbar { padding-inline: 8px; gap: 4px; }
+  .toolbar-menu { max-height: calc(100vh - 108px); }
+  .toolbar-center { padding-inline: 0; }
+  .toolbar-zone, .toolbar-actions { gap: 4px; }
+  #toolbar-left :where(button:not(.compile-group button)) { padding-inline: 6px; }
 }
-@media (max-width: 820px) {
-  .toolbar-center { display: none; }
+@media (1280px <= width < 1440px) {
+  #app-toolbar:has(#annotations-send:not([hidden])) .toolbar-left { flex: 1 0 100%; }
+  #app-toolbar:has(#annotations-send:not([hidden])) .toolbar-center { justify-content: flex-start; }
+}
+@media (max-width: 1279px) {
+  #toolbar-left { display: contents; }
+  #toolbar-left > .toolbar-sep { order: 1; flex: 0 0 100%; height: 1px; margin: 0; }
+  #toolbar-actions { order: 2; flex-wrap: wrap; }
+  .toolbar-center { order: 3; justify-content: flex-end; }
+}
+@media (max-width: 810px) {
+  .toolbar-zone, .toolbar-actions, .toolbar-review { gap: 2px; }
+  #annotations-toggle, #annotations-send, #paperpdf-shortcuts-button { padding-inline: 6px; }
+  .toolbar-menu { max-height: max(120px, calc(100vh - 154px)); }
+}
+@media (max-width: 580px) {
+  .toolbar-menu { max-height: max(120px, calc(100vh - 238px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

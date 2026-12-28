@@ -20,7 +20,7 @@ body > main[data-paperpdf-notes="open"] .pdf-section {
   left: calc(var(--paperpdf-compare-width, 50%) + 5px);
 }
 #paperpdf-compare {
-  --paperpdf-compare-bar: 38px;
+  --paperpdf-compare-bar: 43px;
   position: absolute; inset: 0 auto 0 0;
   width: var(--paperpdf-compare-width, 50%);
   min-width: 0; overflow: hidden; background: var(--panel);
@@ -29,12 +29,12 @@ body > main[data-paperpdf-notes="open"] .pdf-section {
 .paperpdf-compare-toolbar {
   height: var(--paperpdf-compare-bar); display: flex; align-items: center; gap: 6px;
   padding-inline: 10px; white-space: nowrap; overflow: auto; scrollbar-width: none;
-  background: var(--bar); border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 68%, var(--surface)); border-bottom: 1px solid var(--border);
   color: var(--text); font-size: 12px;
 }
 .paperpdf-compare-toolbar::-webkit-scrollbar { display: none; }
 .paperpdf-compare-toolbar > * { flex: none; }
-.paperpdf-compare-toolbar strong { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.paperpdf-compare-toolbar strong { font-size: 12.5px; font-weight: 600; color: var(--accent-ink); }
 .paperpdf-compare-toolbar input {
   box-sizing: border-box; width: 4.2em; min-width: 0; padding: 3px 6px;
   color: var(--text); background: var(--surface-2); border: 1px solid var(--border);
@@ -159,12 +159,13 @@ body > main[data-paperpdf-notes="open"] .pdf-section {
 }
 #paperpdf-notes[hidden], #paperpdf-notes-divider[hidden], .paperpdf-notes-empty[hidden] { display: none; }
 .paperpdf-notes-heading {
-  position: static; flex: 0 0 auto; height: 42px; padding: 0 10px 0 14px;
+  position: static; flex: 0 0 auto; height: 43px; padding: 0 10px 0 14px;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   border-bottom: 1px solid var(--border); background: var(--bar);
 }
 .paperpdf-notes-heading strong {
   font-size: 13.5px; font-weight: 600; line-height: 1.2; color: var(--text);
+  border-inline-start: 3px solid var(--accent); padding-inline-start: 8px;
 }
 .paperpdf-notes-heading button {
   width: 26px; height: 26px; min-height: 26px; padding: 0;
@@ -179,7 +180,7 @@ body > main[data-paperpdf-notes="open"] .pdf-section {
 }
 .paperpdf-notes-list {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: 12px clamp(16px, 7%, 26px) 16px 12px;
+  padding: 12px 8px 16px 12px;
   scrollbar-gutter: stable;
   scrollbar-width: thin; scrollbar-color: var(--border) transparent;
 }
@@ -189,12 +190,13 @@ body > main[data-paperpdf-notes="open"] .pdf-section {
   background: var(--surface); box-shadow: var(--shadow-sm);
 }
 .paperpdf-note:last-child { margin-bottom: 0; }
+.paperpdf-note:focus-within { border-color: var(--accent-border); }
 .paperpdf-note-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
   margin-bottom: 6px;
 }
 .paperpdf-note-actions {
-  display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%;
 }
 .paperpdf-note-jump, .paperpdf-note-ask, .paperpdf-note-remove {
   border: 0; padding: 2px 6px; border-radius: 5px;
@@ -203,8 +205,8 @@ body > main[data-paperpdf-notes="open"] .pdf-section {
   white-space: nowrap;
 }
 .paperpdf-note-jump {
-  flex: 1 1 auto; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-  font-weight: 500;
+  flex: 1 1 5em; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 600; color: var(--text-secondary);
 }
 .paperpdf-note-ask { color: var(--accent-ink); background: var(--accent-soft); font-weight: 500; }
 .paperpdf-note-ask:hover:not(:disabled) { background: var(--accent); color: var(--quick-foreground); }
@@ -214,8 +216,8 @@ body > main[data-paperpdf-notes="open"] .pdf-section {
 .paperpdf-note-jump:disabled { cursor: default; opacity: 0.6; }
 
 .paperpdf-note blockquote {
-  border-left: 2.5px solid var(--accent-border);
-  background: var(--surface-2); border-radius: 0 6px 6px 0;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 65%, var(--surface)); border-radius: 0 6px 6px 0;
   margin: 0 0 8px; padding: 5px 8px;
   font-size: calc(12.5px * var(--texpin-note-scale)); line-height: 1.5;
   color: var(--text-secondary); overflow-wrap: anywhere; white-space: pre-wrap;

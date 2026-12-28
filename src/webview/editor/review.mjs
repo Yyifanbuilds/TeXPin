@@ -19,8 +19,13 @@ function action(label, title, click) {
 
 // Group nearby edits for reading only. Never absorb the unchanged text into a
 // deletion or insertion: it is shown in the normal ink on both sides.
-export function reviewGroups(ops) {
+export function reviewGroups(ops, previous = []) {
   const groups = [];
+  // A new edit next to an existing one must remain independently restorable.
+  const owners = new WeakMap();
+  for (const change of previous) for (const run of change.runs) {
+    if (run.op !== 'same') for (const unit of run.units) owners.set(unit, change);
+  }
   let pos = 0, active;
   for (let i = 0; i < ops.length; i++) {
     const run = ops[i];
@@ -36,7 +41,8 @@ export function reviewGroups(ops) {
       const rewrite = total >= Math.max(6, size * 3)
         && (active?.added || written) && (active?.deleted || removed);
       const inline = size === 1 && /[ \t]/.test(run.units[0].ch) && total >= 4;
-      if (active && a && size <= (total > 20 ? 6 : 4) && (rewrite || inline) &&
+      if (active && a && owners.get(active.runs[0].units[0]) === owners.get(a.units[0])
+          && size <= (total > 20 ? 6 : 4) && (rewrite || inline) &&
           !run.units.some(u => u.type === 'chip' || u.ch === '\n' || (total < 14 && /[。！？]/u.test(u.ch)))) {
         active.runs.push(run);
         active.end += run.units.length;
@@ -85,7 +91,7 @@ function numberMarker(change, number) {
   marker.title = label + (change.preview ? '\n原文：' + change.preview : '') + '\n点击查看修订';
 }
 
-function changeRow(track, change, revert) {
+function changeRow(track, change, revert, renderChips) {
   const row = el('div', 'rich-change');
   const pair = change.added && change.deleted;
   const body = el('div', 'rich-change-body');
@@ -104,8 +110,14 @@ function changeRow(track, change, revert) {
     for (const run of change.runs) {
       if (run.op === 'same') content.append(unitsToPlainText(run.units));
       if (run.op !== kind) continue;
-      const text = format ? serializeUnitsToLatex(run.units) : unitsToPlainText(run.units);
-      content.append(el(kind === 'added' ? 'ins' : 'del', '', text === '\n' ? '段落标记 ¶' : text.trim() ? text : '␣'.repeat(text.length)));
+      const span = el(kind === 'added' ? 'ins' : 'del');
+      if (renderChips && run.units.some(u => u.type === 'chip')) {
+        renderChips(span, run.units);
+      } else {
+        const text = format ? serializeUnitsToLatex(run.units) : unitsToPlainText(run.units);
+        span.textContent = text === '\n' ? '段落标记 ¶' : text.trim() ? text : '␣'.repeat(text.length);
+      }
+      content.append(span);
     }
     line.append(el('span', 'rich-change-label', label), content);
     body.append(line);
@@ -127,7 +139,7 @@ function flash(node) {
 
 // The review is a sibling of the edited block. Old text never participates in
 // selection, line breaking, composition, clipboard data, or TeX serialization.
-export function mountReview({container, sheet, invalidate, revert}) {
+export function mountReview({container, sheet, invalidate, revert, renderChips}) {
   const modes = el('div', 'rich-review-modes');
   modes.setAttribute('role', 'group');
   modes.setAttribute('aria-label', '修订显示');
@@ -154,7 +166,7 @@ export function mountReview({container, sheet, invalidate, revert}) {
         if (!list) continue;
         removed += change.removed;
         written += change.written;
-        const row = changeRow(track, change, revert);
+        const row = changeRow(track, change, revert, renderChips);
         rows.set(change, row);
         list.append(row);
       }
@@ -225,6 +237,57 @@ export function mountReview({container, sheet, invalidate, revert}) {
   }
   show('all');
   return {modes, update, clear, show, marker};
+}
+
+// This index is built on demand, from the current diff, not the undo stack.
+export function mountRevisionIndex(toolbar, status, entries) {
+  const pane = el('aside', 'rich-revision-index');
+  pane.hidden = true;
+  pane.id = 'rich-revision-index';
+  pane.setAttribute('aria-label', '未推送的修订');
+  status.setAttribute('aria-controls', pane.id);
+  status.setAttribute('aria-expanded', 'false');
+  const head = el('div', 'rich-revision-head');
+  const list = el('div', 'rich-revision-list');
+  const close = () => {
+    pane.hidden = true;
+    status.setAttribute('aria-expanded', 'false');
+    list.replaceChildren();
+  };
+  head.append(el('strong', '', '未推送的修订'), action('关闭', '关闭修订列表', close));
+  pane.append(head, list);
+  toolbar.append(pane);
+  function refresh() {
+    if (pane.hidden) return;
+    if (status.disabled) return close();
+    const scroll = list.scrollTop;
+    const frag = document.createDocumentFragment();
+    for (const {node, label, restore} of entries()) {
+      const row = el('div', 'rich-revision-row');
+      const jump = action(label, '定位到' + label, () => {
+        close();
+        node.scrollIntoView({block: 'center', inline: 'nearest'});
+        flash(node);
+      });
+      row.append(jump, action('还原', '仅还原这处修订', restore));
+      frag.append(row);
+    }
+    list.replaceChildren(frag);
+    list.scrollTop = scroll;
+  }
+  status.onclick = () => {
+    if (!pane.hidden) return close();
+    pane.hidden = false;
+    status.setAttribute('aria-expanded', 'true');
+    refresh();
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!pane.hidden && !pane.contains(e.target) && !status.contains(e.target)) close();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !pane.hidden) close();
+  });
+  return refresh;
 }
 
 // A non-modal review keeps the draft usable. Confirming is explicit, including
